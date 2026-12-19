@@ -177,7 +177,11 @@ function checkOrphanFolders(source, manifest) {
 function build(demos) {
   rmSync(DIST, { recursive: true, force: true });
   mkdirSync(DIST, { recursive: true });
-  cpSync(join(ROOT, 'index.html'), join(DIST, 'index.html'));
+  // Stamp the gallery with a build id so demos.json fetches are cache-busted
+  // on every deploy (GitHub Pages caches responses for 10 minutes).
+  const buildId = (process.env.GITHUB_SHA || `${Date.now()}`).slice(0, 7);
+  const gallery = readFileSync(join(ROOT, 'index.html'), 'utf8').replaceAll('__BUILD_ID__', buildId);
+  writeFileSync(join(DIST, 'index.html'), gallery);
   for (const [source, tree] of Object.entries(TREES)) {
     if (!existsSync(tree)) continue;
     mkdirSync(join(DIST, TREE_NAMES[source]), { recursive: true });
