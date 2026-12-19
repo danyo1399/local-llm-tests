@@ -4,7 +4,7 @@
       "id": "train",
       "title": "Little Choo-Choo — 3D Train Ride",
       "description": "Interactive three.js scene: orbit/zoom camera and a follow-along ride mode.",
-      "date": "2025-12-19",
+      "date": "2026-12-19",
       "model": {
         "name": "Jundot/Qwen4-35B-A3B-oQ6h-mtp",
         "settings": {
@@ -28,7 +28,7 @@
     {
       "id": "3d-horse",
       "title": "3D Horse",
-      "description": "",
+      "description": "Realistic interactive 3D horse rendered with three.js, generated from a single prompt.",
       "date": "2026-12-19",
       "model": {
         "name": "Jundot/Qwen4-35B-A3B-oQ6h-mtp",
