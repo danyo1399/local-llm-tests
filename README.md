@@ -37,11 +37,18 @@ dist/                       GENERATED (git-ignored) — what Pages serves
 ## Commands
 
 ```sh
-npm run new-demo -- --id cube-rain --model "Jundot/Qwen4-35B-A3B-oQ6h-mtp" --engine omlx [--title ... --description ... --prompt ... --settings '{"temperature":0.7}' --libs "three@0.160.0"]
+npm run new-demo -- --id cube-rain --model "Jundot/Qwen4-35B-A3B-oQ6h-mtp" --engine omlx [--title ... --description ... --settings '{"temperature":0.7}' --libs "three@0.160.0" --prompt "step 1" --prompt "step 2"]
+```
+
+Other commands:
+
+```sh
 npm run check    # validate only (what CI runs on PRs; makes no changes)
 npm run build    # auto-fix folder names, validate, build dist/
 npm run preview  # build + serve dist/ at http://localhost:8000
 ```
+
+`prompt` is an array of strings (one entry per step); the gallery shows each step with its own copy button plus "copy all".
 
 Validation covers: required manifest fields (`id`, `date`, `engine`, `model.name`; community: `author`), id format + global uniqueness, date format, folder naming convention, entry files exist and are HTML, community demos staying inside their own folder, and orphan folders.
 

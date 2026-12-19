@@ -75,6 +75,14 @@
   }
   .copy-btn:hover { background: var(--accent); color: #fff; }
   .prompt-label { margin-top: 10px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .prompt-step {
+    position: relative; display: flex; gap: 8px; align-items: baseline;
+    padding: 7px 0; border-top: 1px dashed var(--card-border);
+  }
+  .prompt-step:first-of-type { border-top: none; }
+  .step-num { flex: none; color: var(--muted); font-size: 11px; }
+  .step-text { flex: 1 1 auto; }
+  .step-copy { position: static; flex: none; }
   .hidden { display: none; }
   #status { color: var(--muted); font-size: 14px; }
 </style>
@@ -131,10 +139,22 @@ function card(d) {
   }
 
   let prompt = '';
-  if (d.prompt && d.prompt.trim()) {
+  const steps = Array.isArray(d.prompt)
+    ? d.prompt.filter(s => typeof s === 'string' && s.trim())
+    : (typeof d.prompt === 'string' && d.prompt.trim() ? [d.prompt] : []);
+  if (steps.length) {
+    const stepHtml = steps.map((s, i) => `
+      <div class="prompt-step">
+        <span class="step-num">${steps.length > 1 ? i + 1 + '.' : '•'}</span>
+        <span class="step-text">${esc(s)}</span>
+        <button class="copy-btn step-copy" type="button" data-step="${esc(s)}">Copy</button>
+      </div>`).join('');
+    const copyAll = steps.length > 1
+      ? `<button class="copy-btn" type="button" data-copy-all="1" style="position:static;margin-top:8px">Copy all</button>`
+      : '';
     prompt = `
-      <div class="prompt-label">Reproduce with a prompt</div>
-      <div class="prompt-box" data-prompt="${esc(d.prompt)}">${esc(d.prompt)}<button class="copy-btn" type="button">Copy</button></div>`;
+      <div class="prompt-label">Reproduce with ${steps.length > 1 ? steps.length + ' steps' : 'a prompt'}</div>
+      <div class="prompt-box">${stepHtml}${copyAll}</div>`;
   }
 
   const external = d.source === 'community' ? ' target="_blank" rel="noopener"' : '';
@@ -168,10 +188,19 @@ document.addEventListener('click', e => {
   if (!btn) return;
   e.preventDefault();
   e.stopPropagation();
-  const box = btn.closest('.prompt-box');
-  navigator.clipboard.writeText(box.dataset.prompt || box.textContent).then(() => {
+  let text;
+  if (btn.dataset.copyAll) {
+    const box = btn.closest('.prompt-box');
+    text = [...box.querySelectorAll('.prompt-step')]
+      .map((s, i) => `${i + 1}. ${s.querySelector('.step-text').textContent}`)
+      .join('\n');
+  } else {
+    text = btn.dataset.step ?? '';
+  }
+  navigator.clipboard.writeText(text).then(() => {
+    const old = btn.textContent;
     btn.textContent = 'Copied ✓';
-    setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+    setTimeout(() => { btn.textContent = old; }, 1500);
   });
 });
 

@@ -12,7 +12,8 @@
  *   --engine       inference engine [required]
  *   --title        display title (default: id)
  *   --description  short description
- *   --prompt       reproduction prompt for viewers
+ *   --prompt       reproduction prompt step; repeat for multiple steps
+ *                  (--prompt "step 1" --prompt "step 2")
  *   --settings     model settings as a JSON string, e.g. '{"temperature":0.7}'
  *   --libs         comma-separated list, e.g. "three@0.160.0"
  *   --date         YYYY-MM-DD (default: today)
@@ -34,7 +35,7 @@ const { values: args } = parseArgs({
     engine: { type: 'string' },
     title: { type: 'string' },
     description: { type: 'string', default: '' },
-    prompt: { type: 'string', default: '' },
+    prompt: { type: 'string', multiple: true },
     settings: { type: 'string', default: '' },
     libs: { type: 'string', default: '' },
     date: { type: 'string' },
@@ -69,6 +70,8 @@ if (args.settings.trim()) {
   }
 }
 const libs = args.libs ? args.libs.split(',').map((s) => s.trim()).filter(Boolean) : [];
+const prompt = (args.prompt ?? []).map((s) => s.trim());
+if (prompt.some((s) => !s)) fail('--prompt steps must not be empty');
 
 const treeName = args.community ? 'community' : 'demos';
 const tree = join(ROOT, treeName);
@@ -123,7 +126,7 @@ const entry = {
   model: { name: model, settings },
   engine,
   libs,
-  prompt: args.prompt,
+  prompt,
   ...(args.community ? { author: args.author } : {}),
 };
 manifest.demos.push(entry);

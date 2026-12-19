@@ -38,7 +38,7 @@ The scaffold handles these; no `entry` field needed — it's derived from
 | `model.settings` | no | free-form JSON (temperature, top_p, …) |
 | `engine` | yes | inference engine, e.g. `omlx` |
 | `libs` | no | e.g. `three@0.160.0` |
-| `prompt` | no | reproduction prompt shown with a copy button |
+| `prompt` | no | array of strings — one per step; shown with per-step and "copy all" buttons |
 | `author` | yes (community) | your handle |
 
 ## Steps

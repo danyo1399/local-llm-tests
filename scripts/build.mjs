@@ -71,6 +71,11 @@ function validateEntry(demo, source, seenIds) {
   if ('entry' in demo) {
     err(`${where} 'entry' is no longer used; remove it (it is derived from id + model.name)`);
   }
+  if (demo.prompt !== undefined) {
+    if (!Array.isArray(demo.prompt) || demo.prompt.some((p) => typeof p !== 'string' || !p.trim())) {
+      err(`${where} prompt must be an array of non-empty strings (one entry per step)`);
+    }
+  }
 
   const { id } = demo;
   if (typeof id === 'string') {
