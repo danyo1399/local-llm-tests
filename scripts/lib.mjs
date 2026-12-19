@@ -8,8 +8,17 @@ export function slugify(name) {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
-/** Folder convention: <id>__<model-slug>. */
+/** Folder convention: <id>__<model-slug>[__<harness-slug>] (harness omitted when absent). */
 export function expectedFolder(demo) {
+  const { id } = demo;
+  const model = demo.model?.name;
+  if (typeof id !== 'string' || typeof model !== 'string' || !model) return null;
+  const harness = typeof demo.harness === 'string' && demo.harness.trim() ? `__${slugify(demo.harness)}` : '';
+  return `${id}__${slugify(model)}${harness}`;
+}
+
+/** Folder name without the harness suffix (used for auto-rename migration). */
+export function modelOnlyFolder(demo) {
   const { id } = demo;
   const model = demo.model?.name;
   if (typeof id !== 'string' || typeof model !== 'string' || !model) return null;

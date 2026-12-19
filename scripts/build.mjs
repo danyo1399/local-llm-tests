@@ -17,7 +17,7 @@
 import { readdirSync, readFileSync, writeFileSync, existsSync, rmSync, mkdirSync, cpSync, renameSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { slugify, expectedFolder, derivedEntry, TREE_NAMES } from './lib.mjs';
+import { slugify, expectedFolder, modelOnlyFolder, derivedEntry, TREE_NAMES } from './lib.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
@@ -35,7 +35,11 @@ const MANIFESTS = {
 const errors = [];
 const err = (msg) => errors.push(msg);
 
-/** Rename <tree>/<id>/ -> <tree>/<id>__<model-slug>/ when needed (build mode only). */
+/**
+ * Rename stale folders to the convention when needed (build mode only):
+ *   <tree>/<id>/                -> <tree>/<id>__<model-slug>[__<harness-slug>]/
+ *   <tree>/<id>__<model-slug>/  -> same, with harness suffix added
+ */
 function autofixFolders(source, demos) {
   const tree = TREES[source];
   if (!existsSync(tree)) return;
@@ -44,10 +48,15 @@ function autofixFolders(source, demos) {
     const { id } = demo;
     if (!exp || typeof id !== 'string') continue;
     if (existsSync(join(tree, exp))) continue;
-    const plain = join(tree, id);
-    if (existsSync(plain)) {
-      renameSync(plain, join(tree, exp));
-      console.log(`renamed ${TREE_NAMES[source]}/${id}/ -> ${TREE_NAMES[source]}/${exp}/ (folder convention)`);
+    const candidates = [join(tree, id)];
+    const noHarness = modelOnlyFolder(demo);
+    if (noHarness && noHarness !== exp) candidates.push(join(tree, noHarness));
+    for (const stale of candidates) {
+      if (existsSync(stale)) {
+        renameSync(stale, join(tree, exp));
+        console.log(`renamed ${TREE_NAMES[source]}/${stale.slice(tree.length + 1)}/ -> ${TREE_NAMES[source]}/${exp}/ (folder convention)`);
+        break;
+      }
     }
   }
 }
@@ -99,7 +108,7 @@ function validateEntry(demo, source, seenIds) {
   if (exp) {
     const entryPath = join(TREES[source], exp, 'index.html');
     if (!existsSync(entryPath)) {
-      err(`${where} missing ${TREE_NAMES[source]}/${exp}/index.html (folder must follow '<id>__<model-slug>' convention)`);
+      err(`${where} missing ${TREE_NAMES[source]}/${exp}/index.html (folder must follow '<id>__<model-slug>[__<harness-slug>]' convention)`);
     } else {
       const html = readFileSync(entryPath, 'utf8');
       if (!html.trim()) {

@@ -10,7 +10,7 @@
  *   --id           demo id (lowercase, dashes) [required]
  *   --model        model name (folder slug is derived from it) [required]
  *   --engine       inference engine [required]
- *   --harness      agent/harness used to produce the demo
+ *   --harness      agent/harness used to produce the demo (also added to folder name)
  *   --title        display title (default: id)
  *   --description  short description
  *   --prompt       reproduction prompt step; repeat for multiple steps
@@ -25,7 +25,7 @@ import { parseArgs } from 'node:util';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { slugify } from './lib.mjs';
+import { expectedFolder } from './lib.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -78,7 +78,7 @@ if (prompt.some((s) => !s)) fail('--prompt steps must not be empty');
 const treeName = args.community ? 'community' : 'demos';
 const tree = join(ROOT, treeName);
 const manifestPath = args.community ? join(tree, 'demos.json') : join(ROOT, 'demos.json');
-const folder = `${id}__${slugify(model)}`;
+const folder = expectedFolder({ id, model: { name: model }, ...(args.harness ? { harness: args.harness } : {}) });
 const demoDir = join(tree, folder);
 const title = args.title ?? id;
 

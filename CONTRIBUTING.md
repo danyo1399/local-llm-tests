@@ -15,7 +15,8 @@ must **only** add files under `community/`.
    ```
 
    This creates `community/maze__llama3-1-8b/` (folder convention:
-   `<demo-id>__<model-slug>`, model lowercased with unsafe chars → `-`),
+   `<demo-id>__<model-slug>[__<harness-slug>]`, slugs lowercased with unsafe
+   chars → `-`; the harness suffix appears when `--harness` is given),
    writes a placeholder `index.html`, and appends your manifest entry.
 3. **Self-contained demo**: a single `index.html` (plus local assets in the same
    folder). CDN libraries are fine; references to files outside your folder
