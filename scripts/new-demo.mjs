@@ -10,6 +10,7 @@
  *   --id           demo id (lowercase, dashes) [required]
  *   --model        model name (folder slug is derived from it) [required]
  *   --engine       inference engine [required]
+ *   --harness      agent/harness used to produce the demo
  *   --title        display title (default: id)
  *   --description  short description
  *   --prompt       reproduction prompt step; repeat for multiple steps
@@ -33,6 +34,7 @@ const { values: args } = parseArgs({
     id: { type: 'string' },
     model: { type: 'string' },
     engine: { type: 'string' },
+    harness: { type: 'string' },
     title: { type: 'string' },
     description: { type: 'string', default: '' },
     prompt: { type: 'string', multiple: true },
@@ -125,6 +127,7 @@ const entry = {
   date,
   model: { name: model, settings },
   engine,
+  ...(args.harness ? { harness: args.harness } : {}),
   libs,
   prompt,
   ...(args.community ? { author: args.author } : {}),

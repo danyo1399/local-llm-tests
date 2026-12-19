@@ -2,8 +2,8 @@
   "demos": [
     {
       "id": "train",
-      "title": "Little Choo-Choo \u2014 3D Train Ride",
-      "description": "Interactive three.js scene: orbit/zoom camera and a follow-along ride mode. Created with 1 correction prompt, and one prompt adding santa",
+      "title": "Little Choo-Choo — 3D Train Ride",
+      "description": "Interactive three.js scene: orbit/zoom camera and a follow-along ride mode.",
       "date": "2025-12-19",
       "model": {
         "name": "Jundot/Qwen4-35B-A3B-oQ6h-mtp",
@@ -15,10 +15,16 @@
         }
       },
       "engine": "omlx",
+      "harness": "pi",
       "libs": [
         "three@0.160.0"
       ],
-      "prompt": []
+      "prompt": [
+        "In a single HTML file, create a 3D train going around a track and under bridges. It should be charming and beautiful.",
+        "<fix prompt>",
+        "Add human passanger carriages to the train",
+        "Add santa claus flying over overhead"
+      ]
     },
     {
       "id": "3d-horse",
@@ -29,10 +35,12 @@
         "name": "Jundot/Qwen4-35B-A3B-oQ6h-mtp",
         "settings": {
           "temperature": 1,
-          "top_p": 0.95
+          "top_p": 0.95,
+          "top_k": 20
         }
       },
       "engine": "omlx",
+      "harness": "pi",
       "libs": [
         "three@0.160.0"
       ],

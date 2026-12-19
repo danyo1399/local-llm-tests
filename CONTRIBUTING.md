@@ -37,6 +37,7 @@ The scaffold handles these; no `entry` field needed — it's derived from
 | `model.name` | yes | model identifier, e.g. `Jundot/Qwen4-35B-A3B-oQ6h-mtp` |
 | `model.settings` | no | free-form JSON (temperature, top_p, …) |
 | `engine` | yes | inference engine, e.g. `omlx` |
+| `harness` | no | agent/harness used to produce the demo, e.g. `pi` |
 | `libs` | no | e.g. `three@0.160.0` |
 | `prompt` | no | array of strings — one per step; shown with per-step and "copy all" buttons |
 | `author` | yes (community) | your handle |

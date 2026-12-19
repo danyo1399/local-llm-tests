@@ -37,7 +37,7 @@ dist/                       GENERATED (git-ignored) — what Pages serves
 ## Commands
 
 ```sh
-npm run new-demo -- --id cube-rain --model "Jundot/Qwen4-35B-A3B-oQ6h-mtp" --engine omlx [--title ... --description ... --settings '{"temperature":0.7}' --libs "three@0.160.0" --prompt "step 1" --prompt "step 2"]
+npm run new-demo -- --id cube-rain --model "Jundot/Qwen4-35B-A3B-oQ6h-mtp" --engine omlx [--harness "pi"] [--title ... --description ... --settings '{"temperature":0.7}' --libs "three@0.160.0" --prompt "step 1" --prompt "step 2"]
 ```
 
 Other commands:
