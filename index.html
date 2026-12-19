@@ -13,6 +13,9 @@
     --muted: #8b98a5;
     --accent: #4ea1ff;
     --badge-bg: #22303d;
+    --warn-bg: #33270f;
+    --warn-border: #7a5c1e;
+    --warn-text: #ffd479;
   }
   * { box-sizing: border-box; }
   body {
@@ -23,6 +26,13 @@
   }
   header h1 { margin: 0 0 6px; font-size: 28px; }
   header p  { margin: 0 0 28px; color: var(--muted); font-size: 14px; }
+  section { margin-bottom: 40px; }
+  section h2 { font-size: 19px; margin: 0 0 4px; }
+  section .section-note { margin: 0 0 16px; font-size: 13px; color: var(--muted); }
+  .warn-banner {
+    margin: 0 0 16px; padding: 10px 14px; border-radius: 8px; font-size: 13px;
+    background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text);
+  }
   #grid {
     display: grid; gap: 16px;
     grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
@@ -34,7 +44,7 @@
     transition: border-color .15s, transform .15s;
   }
   a.card:hover { border-color: var(--accent); transform: translateY(-2px); }
-  .card h2 { margin: 0 0 6px; font-size: 17px; }
+  .card h3 { margin: 0 0 6px; font-size: 17px; }
   .card p.desc { margin: 0 0 12px; font-size: 13px; color: var(--muted); line-height: 1.45; }
   .badges { display: flex; flex-wrap: wrap; gap: 6px; }
   .badge {
@@ -44,7 +54,14 @@
   .badge.model { color: #7ee2a8; }
   .badge.engine { color: #ffd479; }
   .badge.lib { color: #8ec9ff; }
+  .badge.author { color: #e6a1ff; }
   .meta-date { margin-top: 12px; font-size: 11px; color: var(--muted); }
+  details.settings { margin-top: 10px; font-size: 12px; color: var(--muted); }
+  details.settings summary { cursor: pointer; }
+  details.settings pre {
+    margin: 6px 0 0; padding: 8px 10px; border-radius: 6px;
+    background: #10161c; overflow-x: auto; font-size: 11px;
+  }
   .prompt-box {
     position: relative; margin-top: 10px;
     border: 1px solid var(--card-border); border-radius: 8px;
@@ -58,12 +75,7 @@
   }
   .copy-btn:hover { background: var(--accent); color: #fff; }
   .prompt-label { margin-top: 10px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
-  details.settings { margin-top: 10px; font-size: 12px; color: var(--muted); }
-  details.settings summary { cursor: pointer; }
-  details.settings pre {
-    margin: 6px 0 0; padding: 8px 10px; border-radius: 6px;
-    background: #10161c; overflow-x: auto; font-size: 11px;
-  }
+  .hidden { display: none; }
   #status { color: var(--muted); font-size: 14px; }
 </style>
 </head>
@@ -72,8 +84,23 @@
   <h1>🧪 Local LLM Demo Results</h1>
   <p>Browsable results from local LLM experiments. Each card links to a self-contained demo.</p>
 </header>
+
 <div id="status">Loading demos…</div>
-<div id="grid"></div>
+
+<section id="curated-section" class="hidden">
+  <h2>✅ Curated demos</h2>
+  <p class="section-note">Maintained in this repository and reviewed before merging.</p>
+  <div id="curated-grid"></div>
+</section>
+
+<section id="community-section" class="hidden">
+  <h2>🌍 Community submissions</h2>
+  <div class="warn-banner">
+    ⚠ These demos are submitted via pull request and are <strong>not verified</strong>.
+    They run third-party code in your browser — open in a new tab and review the source if you are cautious.
+  </div>
+  <div id="community-grid"></div>
+</section>
 
 <script>
 function esc(s) {
@@ -86,45 +113,54 @@ function badge(cls, text) {
   return `<span class="badge ${cls}">${esc(text)}</span>`;
 }
 
+function card(d) {
+  const badges = [
+    d.model?.name ? badge('model', d.model.name) : '',
+    d.engine ? badge('engine', d.engine) : '',
+    ...(d.libs || []).map(l => badge('lib', l)),
+    d.source === 'community' && d.author ? badge('author', 'by ' + d.author) : '',
+  ].join('');
+
+  let settings = '';
+  if (d.model?.settings && Object.keys(d.model.settings).length) {
+    settings = `
+      <details class="settings">
+        <summary>Model settings</summary>
+        <pre>${esc(JSON.stringify(d.model.settings, null, 2))}</pre>
+      </details>`;
+  }
+
+  let prompt = '';
+  if (d.prompt && d.prompt.trim()) {
+    prompt = `
+      <div class="prompt-label">Reproduce with a prompt</div>
+      <div class="prompt-box" data-prompt="${esc(d.prompt)}">${esc(d.prompt)}<button class="copy-btn" type="button">Copy</button></div>`;
+  }
+
+  const external = d.source === 'community' ? ' target="_blank" rel="noopener"' : '';
+
+  return `
+    <a class="card" href="${esc(d.entry)}"${external}>
+      <h3>${esc(d.title || d.id)}</h3>
+      <p class="desc">${esc(d.description || '')}</p>
+      <div class="badges">${badges}</div>
+      ${settings}
+      ${prompt}
+      ${d.date ? `<div class="meta-date">${esc(d.date)}</div>` : ''}
+    </a>`;
+}
+
 function render(manifest) {
-  const grid = document.getElementById('grid');
   const status = document.getElementById('status');
-  const demos = manifest.demos || [];
-  status.textContent = demos.length ? '' : 'No demos yet.';
+  const all = manifest.demos || [];
+  const curated = all.filter(d => d.source !== 'community');
+  const community = all.filter(d => d.source === 'community');
 
-  grid.innerHTML = demos.map(d => {
-    const badges = [
-      d.model?.name ? badge('model', d.model.name) : '',
-      d.engine ? badge('engine', d.engine) : '',
-      ...(d.libs || []).map(l => badge('lib', l)),
-    ].join('');
-
-    let settings = '';
-    if (d.model?.settings && Object.keys(d.model.settings).length) {
-      settings = `
-        <details class="settings">
-          <summary>Model settings</summary>
-          <pre>${esc(JSON.stringify(d.model.settings, null, 2))}</pre>
-        </details>`;
-    }
-
-    let prompt = '';
-    if (d.prompt && d.prompt.trim()) {
-      prompt = `
-        <div class="prompt-label">Reproduce with a prompt</div>
-        <div class="prompt-box" data-prompt="${esc(d.prompt)}">${esc(d.prompt)}<button class="copy-btn" type="button">Copy</button></div>`;
-    }
-
-    return `
-      <a class="card" href="${esc(d.entry)}">
-        <h2>${esc(d.title || d.id)}</h2>
-        <p class="desc">${esc(d.description || '')}</p>
-        <div class="badges">${badges}</div>
-        ${settings}
-        ${prompt}
-        ${d.date ? `<div class="meta-date">${esc(d.date)}</div>` : ''}
-      </a>`;
-  }).join('');
+  status.textContent = all.length ? '' : 'No demos yet.';
+  document.getElementById('curated-grid').innerHTML = curated.map(card).join('');
+  document.getElementById('community-grid').innerHTML = community.map(card).join('');
+  document.getElementById('curated-section').classList.toggle('hidden', curated.length === 0);
+  document.getElementById('community-section').classList.toggle('hidden', community.length === 0);
 }
 
 document.addEventListener('click', e => {

@@ -7,35 +7,52 @@ Browsable results from local LLM experiments — self-contained web demos (three
 ## Structure
 
 ```
-index.html      gallery page — fetches demos.json and renders cards
-demos.json      manifest: all demo metadata (single source of truth)
-demos/          one folder per demo
-  └── <id>/
-      └── index.html
+index.html                  gallery page — fetches the built demos.json
+demos.json                  CURATED manifest (maintainer only)
+demos/                      curated demos, one folder each
+community/
+├── demos.json              COMMUNITY manifest (public PRs add entries here)
+└── <id>__<model-slug>/     community demos
+scripts/build.py            validator + deterministic site builder
+.github/workflows/ci.yml    validate on PR; build + deploy dist/ to Pages on main
+CONTRIBUTING.md             how the public submits demos via pull request
+dist/                       GENERATED (git-ignored) — what Pages serves
 ```
 
-## Adding a demo
+## Demo folder naming convention
 
-1. Create a folder: `demos/<id>/` with a self-contained `index.html` (or assets alongside it).
-2. Add an entry to `demos.json`:
+`<demo-id>__<model-slug>` — e.g. `train__jundot-qwen4-35b-a3b-oq6h-mtp`.
+The model slug is the model name lowercased with `:`, `.`, `/`, etc. replaced
+by `-`. The build script enforces this and fails if manifest and folder
+disagree, so demos are also browsable via the file system.
 
-```json
-{
-  "id": "my-demo",
-  "title": "Human-readable title",
-  "description": "What the demo shows.",
-  "entry": "demos/my-demo/index.html",
-  "date": "YYYY-MM-DD",
-  "model": {
-    "name": "model-name:tag",
-    "settings": { "temperature": 0.7, "top_p": 0.9 }
-  },
-  "engine": "inference engine + version",
-  "libs": ["three@0.160.0"],
-  "prompt": "optional: the prompt used to generate this demo, so viewers can try to replicate it"
-}
+## Trust model
+
+- **Curated** (`demos/`, `demos.json`): maintainer-reviewed, merged directly.
+- **Community** (`community/`): submitted via pull request, CI-validated, and
+  displayed separately with a "not verified" warning. Community PRs may only
+  add files under `community/`.
+
+## Build
+
+```sh
+python3 scripts/build.py          # validate + build dist/
+python3 scripts/build.py --check  # validate only (what CI runs on PRs)
 ```
 
-3. Commit and push — the gallery updates automatically.
+Validation covers: required manifest fields, id format + global uniqueness,
+date format, folder naming convention, entry files exist and are HTML,
+community demos staying inside their own folder, and orphan folders.
 
-Metadata fields: `id`, `title`, `description`, `entry`, `date`, `model.name`, `model.settings` (free-form), `engine`, `libs`, `prompt` (optional — shown on the gallery card with a copy button so viewers can try to replicate the result with their own local model).
+`dist/` is deployed to GitHub Pages by the CI workflow on every push to `main`.
+To preview locally: build, then `python3 -m http.server -d dist 8000`.
+
+## Adding a demo (maintainer)
+
+1. Create `demos/<id>__<model-slug>/index.html`.
+2. Add an entry to `demos.json` (see `CONTRIBUTING.md` for the schema).
+3. Push to `main` — CI validates and deploys.
+
+## Adding a demo (public)
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) — submit via pull request.

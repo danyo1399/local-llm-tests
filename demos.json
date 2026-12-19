@@ -4,10 +4,10 @@
       "id": "train",
       "title": "Little Choo-Choo — 3D Train Ride",
       "description": "Interactive three.js scene: orbit/zoom camera and a follow-along ride mode.",
-      "entry": "demos/train/index.html",
+      "entry": "demos/train__jundot-qwen4-35b-a3b-oq6h-mtp/index.html",
       "date": "2025-12-19",
       "model": {
-        "name": "TODO-model",
+        "name": "Jundot/Qwen4-35B-A3B-oQ6h-mtp",
         "settings": {
           "temperature": 0,
           "top_p": 1,
