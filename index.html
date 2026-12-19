@@ -102,29 +102,43 @@
   /* ---------- version rows ---------- */
   .versions { margin-top: 16px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
   .versions-label {
-    padding: 8px 14px 0; font-size: 10.5px; color: var(--faint);
-    text-transform: uppercase; letter-spacing: .8px; font-weight: 600; background: var(--row);
-    border-bottom: 1px solid var(--border); padding-bottom: 8px;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 14px; font-size: 10.5px; color: var(--faint);
+    text-transform: uppercase; letter-spacing: .8px; font-weight: 600;
+    background: var(--row); border-bottom: 1px solid var(--border);
   }
+  .versions-label .hint { text-transform: none; letter-spacing: 0; font-weight: 400; }
   .version { border-top: 1px solid var(--border); background: var(--row); }
   .version:first-of-type { border-top: none; }
   .version-head {
-    width: 100%; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-    padding: 10px 14px; background: none; border: none; cursor: pointer;
-    color: var(--text); font-family: inherit; font-size: 12px; text-align: left;
+    display: flex; align-items: center; gap: 12px; padding: 10px 14px;
+    cursor: pointer; user-select: none; font-size: 12px;
   }
   .version-head:hover { background: #16202c; }
+  .version-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .v-num {
-    flex: none; min-width: 22px; text-align: center; font-size: 10.5px; font-weight: 700;
+    flex: none; min-width: 26px; text-align: center; font-size: 10.5px; font-weight: 700;
     color: var(--accent); background: #14202e; border: 1px solid #24405c;
     border-radius: 6px; padding: 2px 6px;
   }
-  .v-summary { flex: 1 1 auto; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; min-width: 200px; }
-  .v-date { flex: none; color: var(--faint); font-size: 11px; }
-  .chevron { flex: none; color: var(--faint); transition: transform .15s; font-size: 11px; }
+  .v-summary { flex: 1 1 auto; display: flex; gap: 6px; align-items: center; min-width: 0; overflow: hidden; }
+  .v-summary .badge { flex: none; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .v-settings { display: flex; gap: 6px; flex: none; }
+  .v-date { flex: none; color: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .v-preview {
+    flex: none; font-size: 11.5px; font-weight: 600; color: var(--accent);
+    background: none; border: 1px solid var(--border); border-radius: 7px;
+    padding: 4px 12px; cursor: pointer; font-family: inherit;
+  }
+  .v-preview:hover { border-color: var(--accent); background: #14202e; }
+  .chevron { flex: none; color: var(--faint); transition: transform .15s; font-size: 10px; width: 12px; text-align: center; }
   .version.open .chevron { transform: rotate(90deg); }
   .version-body { display: none; padding: 4px 14px 14px; border-top: 1px dashed var(--border); }
   .version.open .version-body { display: block; }
+  @media (max-width: 760px) {
+    .v-settings, .v-date { display: none; }
+    .v-summary .badge.model { max-width: 120px; }
+  }
 
   .prompt-label { margin: 12px 0 6px; font-size: 10.5px; color: var(--faint); text-transform: uppercase; letter-spacing: .8px; font-weight: 600; }
   .prompt-steps { border: 1px solid var(--border); border-radius: 8px; background: #0e141c; overflow: hidden; }
@@ -267,23 +281,21 @@ function versionRow(d) {
   const community = d.source === 'community';
   return `
     <div class="version" data-entry="${esc(d.entry)}" data-title="${esc(d.title || d.id)}" data-community="${community ? 1 : 0}">
-      <button class="version-head" type="button">
+      <div class="version-head" role="button" tabindex="0" aria-expanded="false">
         <span class="v-num">v${d._version}</span>
         <span class="v-summary">
           ${badge('harness', d.harness || 'no harness', 'harness', d.harness)}
           ${badge('engine', d.engine, 'engine', d.engine)}
           ${badge('model', d.model?.name, 'model', d.model?.name)}
-          ${settings}
           ${community && d.author ? badge('author', 'by ' + d.author) : ''}
+          <span class="v-settings">${settings}</span>
         </span>
         <span class="v-date">${esc(d.date || '')}</span>
+        <button class="v-preview" type="button" data-preview>▶ Preview</button>
         <span class="chevron">▶</span>
-      </button>
+      </div>
       <div class="version-body">
         ${promptSteps(d)}
-        <div class="version-actions">
-          <button class="launch" type="button" data-preview>Preview demo →</button>
-        </div>
       </div>
     </div>`;
 }
@@ -311,7 +323,7 @@ function seriesCard(s, visibleVersions) {
       ${s.description ? `<p class="desc">${esc(s.description)}</p>` : ''}
       <div class="badges">${badges}</div>
       <div class="versions">
-        <div class="versions-label">Versions — click to expand</div>
+        <div class="versions-label"><span>Versions</span><span class="hint">click a row for prompts</span></div>
         ${all.map(versionRow).join('')}
       </div>
     </div>`;
@@ -436,7 +448,21 @@ document.addEventListener('click', e => {
     return;
   }
   const head = e.target.closest('.version-head');
-  if (head) head.closest('.version').classList.toggle('open');
+  if (head) toggleVersion(head);
+});
+
+function toggleVersion(head) {
+  const version = head.closest('.version');
+  const open = version.classList.toggle('open');
+  head.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  if (e.target.matches?.('.version-head')) {
+    e.preventDefault();
+    toggleVersion(e.target);
+  }
 });
 
 fetch('demos.json')
