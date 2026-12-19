@@ -2,11 +2,11 @@
 
 ### Checklist
 
-- [ ] My demo lives entirely under `community/<id>__<model-slug>/` (I did not modify `demos/`, `demos.json`, or build scripts)
-- [ ] Folder name follows the convention: `<demo-id>__<model-slug>` (model lowercased, unsafe chars → `-`)
-- [ ] I added an entry to `community/demos.json` with all required fields (`id`, `title`, `description`, `entry`, `date`, `model`, `engine`, `author`)
+- [ ] My demo lives entirely under `community/` (I did not modify `demos/`, `demos.json`, build scripts, or CI)
+- [ ] I scaffolded with `npm run new-demo -- ... --community --author <handle>` so the folder follows the `<id>__<model-slug>` convention
+- [ ] My entry in `community/demos.json` has all required fields (`id`, `date`, `model.name`, `engine`, `author`; no `entry` field)
 - [ ] My demo is a self-contained HTML file (CDN libs are OK; no references to files outside my folder)
-- [ ] `python3 scripts/build.py --check` passes locally
+- [ ] `npm run check` passes locally
 - [ ] CI validation passes
 
 ### Demo details

@@ -8,55 +8,51 @@ must **only** add files under `community/`.
 
 1. **Only touch `community/` and its manifest.** PRs that modify `demos/`,
    `demos.json`, build scripts, or CI will be closed without review.
-2. **One folder per demo**, named `<demo-id>__<model-slug>` where
-   `<model-slug>` is the model name lowercased with `:`, `.`, `/` and other
-   unsafe characters replaced by `-`.
-   Example: model `Jundot/Qwen4-35B-A3B-oQ6h-mtp`, id `train` →
-   `community/train__jundot-qwen4-35b-a3b-oq6h-mtp/`
+2. **Let the tooling name your folder.** Run:
+
+   ```sh
+   npm run new-demo -- --id maze --model "llama3.1:8b" --engine ollama --community --author your-handle
+   ```
+
+   This creates `community/maze__llama3-1-8b/` (folder convention:
+   `<demo-id>__<model-slug>`, model lowercased with unsafe chars → `-`),
+   writes a placeholder `index.html`, and appends your manifest entry.
 3. **Self-contained demo**: a single `index.html` (plus local assets in the same
    folder). CDN libraries are fine; references to files outside your folder
    (`../`) will fail validation.
-4. **Include the prompt** (optional but encouraged) in the `prompt` field so
-   others can try to replicate your result.
+4. **Include the prompt** (optional but encouraged) via `--prompt` so others
+   can try to replicate your result.
+
+## Manifest fields
+
+The scaffold handles these; no `entry` field needed — it's derived from
+`id` + `model.name`:
+
+| Field | Required | Notes |
+|---|---|---|
+| `id` | yes | lowercase, dashes; unique across curated + community |
+| `title` | default = id | display title |
+| `description` | no | short description for the gallery card |
+| `date` | yes | YYYY-MM-DD (defaults to today) |
+| `model.name` | yes | model identifier, e.g. `Jundot/Qwen4-35B-A3B-oQ6h-mtp` |
+| `model.settings` | no | free-form JSON (temperature, top_p, …) |
+| `engine` | yes | inference engine, e.g. `omlx` |
+| `libs` | no | e.g. `three@0.160.0` |
+| `prompt` | no | reproduction prompt shown with a copy button |
+| `author` | yes (community) | your handle |
 
 ## Steps
 
-1. Create your demo folder and add an entry to `community/demos.json`:
-
-   ```json
-   {
-     "id": "maze",
-     "title": "Maze generator",
-     "description": "Randomized maze rendered with three.js.",
-     "entry": "community/maze__llama3-1-8b/index.html",
-     "date": "2025-12-20",
-     "model": {
-       "name": "llama3.1:8b",
-       "settings": { "temperature": 0.7, "top_p": 0.9 }
-     },
-     "engine": "ollama",
-     "libs": ["three@0.160.0"],
-     "author": "your-handle",
-     "prompt": "Create a single-file three.js maze generator…"
-   }
-   ```
-
-   Required: `id`, `title`, `description`, `entry`, `date`, `model` (with
-   `model.name`), `engine`, `author`. Optional: `libs`, `prompt`.
-
-2. Validate locally — the build script enforces everything above:
-
-   ```sh
-   python3 scripts/build.py --check
-   ```
-
-3. Open a pull request and complete the checklist. CI runs the same validator;
+1. Scaffold: `npm run new-demo -- ... --community --author your-handle`
+2. Replace the placeholder `index.html` with your demo
+3. Validate: `npm run check`
+4. Open a pull request and complete the checklist. CI runs the same validator;
    the PR cannot merge until validation passes.
 
 ## What the build does
 
 - Validates both manifests (schema, id uniqueness across curated + community,
-  folder naming convention, entry files exist and are HTML, community demos
-  stay inside their folder)
+  folder naming convention, demo files exist and are HTML, community demos
+  stay inside their own folder)
 - Detects orphan folders (demo folders not referenced by a manifest)
 - Builds `dist/` (the exact site served by GitHub Pages) deterministically

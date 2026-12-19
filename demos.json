@@ -4,7 +4,6 @@
       "id": "train",
       "title": "Little Choo-Choo — 3D Train Ride",
       "description": "Interactive three.js scene: orbit/zoom camera and a follow-along ride mode.",
-      "entry": "demos/train__jundot-qwen4-35b-a3b-oq6h-mtp/index.html",
       "date": "2025-12-19",
       "model": {
         "name": "Jundot/Qwen4-35B-A3B-oQ6h-mtp",
@@ -12,12 +11,32 @@
           "temperature": 0,
           "top_p": 1,
           "max_tokens": 0,
-          "note": "placeholder — fill in actual settings"
+          "note": ""
         }
       },
       "engine": "omlx",
-      "libs": ["three@0.160.0"],
+      "libs": [
+        "three@0.160.0"
+      ],
       "prompt": ""
+    },
+    {
+      "id": "3d-horse",
+      "title": "3D Horse",
+      "description": "",
+      "date": "2026-12-19",
+      "model": {
+        "name": "Jundot/Qwen4-35B-A3B-oQ6h-mtp",
+        "settings": {
+          "temperature": 1,
+          "top_p": 0.95
+        }
+      },
+      "engine": "omlx",
+      "libs": [
+        "three@0.160.0"
+      ],
+      "prompt": "Create a realistic interactive 3D horse with Three.js. make no mistakes"
     }
   ]
 }

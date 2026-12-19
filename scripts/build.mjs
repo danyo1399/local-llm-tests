@@ -1,0 +1,215 @@
+#!/usr/bin/env node
+/**
+ * Validate demo manifests and build dist/ for GitHub Pages.
+ *
+ * Usage:
+ *   npm run build           # auto-fix folder names, validate, build dist/
+ *   npm run check           # validate only, no changes (CI on PRs)
+ *
+ * Demo folders follow the convention <id>__<model-slug> (see slugify()).
+ * Manifests do NOT contain entry paths — they are derived from id + model.name:
+ *   curated:   demos/<id>__<model-slug>/index.html
+ *   community: community/<id>__<model-slug>/index.html
+ *
+ * In build mode, folders named <id>/ are auto-renamed to the convention.
+ * Exits non-zero with per-entry errors if validation fails.
+ */
+import { readdirSync, readFileSync, writeFileSync, existsSync, rmSync, mkdirSync, cpSync, renameSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { slugify, expectedFolder, derivedEntry, TREE_NAMES } from './lib.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const DIST = join(ROOT, 'dist');
+
+const ID_RE = /^[a-z0-9][a-z0-9-]*$/;
+const REQUIRED_FIELDS = ['id', 'date', 'engine']; // model validated separately
+const CROSS_ORIGIN_ESCAPE_RE = /(?:src|href)\s*=\s*["'][^"']*\.\.\//i;
+
+const TREES = { curated: join(ROOT, 'demos'), community: join(ROOT, 'community') };
+const MANIFESTS = {
+  curated: join(ROOT, 'demos.json'),
+  community: join(ROOT, 'community', 'demos.json'),
+};
+
+const errors = [];
+const err = (msg) => errors.push(msg);
+
+/** Rename <tree>/<id>/ -> <tree>/<id>__<model-slug>/ when needed (build mode only). */
+function autofixFolders(source, demos) {
+  const tree = TREES[source];
+  if (!existsSync(tree)) return;
+  for (const demo of demos) {
+    const exp = expectedFolder(demo);
+    const { id } = demo;
+    if (!exp || typeof id !== 'string') continue;
+    if (existsSync(join(tree, exp))) continue;
+    const plain = join(tree, id);
+    if (existsSync(plain)) {
+      renameSync(plain, join(tree, exp));
+      console.log(`renamed ${TREE_NAMES[source]}/${id}/ -> ${TREE_NAMES[source]}/${exp}/ (folder convention)`);
+    }
+  }
+}
+
+function validateEntry(demo, source, seenIds) {
+  const where = `[${source}] ${demo.id ?? '<missing id>'}:`;
+
+  for (const field of REQUIRED_FIELDS) {
+    const value = demo[field];
+    if (typeof value !== 'string' || !value.trim()) {
+      err(`${where} missing or empty required field '${field}'`);
+    }
+  }
+  const model = demo.model;
+  if (typeof model?.name !== 'string' || !model.name.trim()) {
+    err(`${where} model.name must be a non-empty string`);
+  }
+  if (source === 'community' && !String(demo.author ?? '').trim()) {
+    err(`${where} community demos require 'author'`);
+  }
+  if ('entry' in demo) {
+    err(`${where} 'entry' is no longer used; remove it (it is derived from id + model.name)`);
+  }
+
+  const { id } = demo;
+  if (typeof id === 'string') {
+    if (!ID_RE.test(id)) err(`${where} id '${id}' must match ${ID_RE}`);
+    if (seenIds.has(id)) err(`${where} duplicate id '${id}' (must be unique across curated + community)`);
+    seenIds.add(id);
+  }
+
+  const date = demo.date;
+  if (typeof date === 'string' && date.trim()) {
+    const parsed = new Date(`${date}T00:00:00Z`);
+    if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+      err(`${where} date '${date}' must be YYYY-MM-DD`);
+    }
+  }
+
+  const exp = expectedFolder(demo);
+  if (exp) {
+    const entryPath = join(TREES[source], exp, 'index.html');
+    if (!existsSync(entryPath)) {
+      err(`${where} missing ${TREE_NAMES[source]}/${exp}/index.html (folder must follow '<id>__<model-slug>' convention)`);
+    } else {
+      const html = readFileSync(entryPath, 'utf8');
+      if (!html.trim()) {
+        err(`${where} index.html is empty: ${TREE_NAMES[source]}/${exp}/index.html`);
+      } else if (!/<html/i.test(html)) {
+        err(`${where} index.html does not look like an HTML document: ${TREE_NAMES[source]}/${exp}/index.html`);
+      }
+      if (source === 'community' && CROSS_ORIGIN_ESCAPE_RE.test(html)) {
+        err(`${where} community demo must not reference files outside its folder ('../' in src/href)`);
+      }
+    }
+  }
+}
+
+function readManifest(path) {
+  try {
+    const data = JSON.parse(readFileSync(path, 'utf8'));
+    return Array.isArray(data.demos) ? data.demos.filter((d) => d && typeof d === 'object') : null;
+  } catch {
+    return null;
+  }
+}
+
+function loadManifest(path, source, seenIds) {
+  if (!existsSync(path)) {
+    err(`missing manifest: ${path.slice(ROOT.length + 1)}`);
+    return [];
+  }
+  let data;
+  try {
+    data = JSON.parse(readFileSync(path, 'utf8'));
+  } catch (e) {
+    err(`${path.slice(ROOT.length + 1)}: invalid JSON (${e.message})`);
+    return [];
+  }
+  if (!Array.isArray(data.demos)) {
+    err(`${path.slice(ROOT.length + 1)}: must contain a 'demos' array`);
+    return [];
+  }
+  const demos = [];
+  for (const demo of data.demos) {
+    if (!demo || typeof demo !== 'object') {
+      err(`${path.slice(ROOT.length + 1)}: each demo must be an object`);
+      continue;
+    }
+    validateEntry(demo, source, seenIds);
+    demos.push({ ...demo, source });
+  }
+  return demos;
+}
+
+function checkOrphanFolders(source, manifest) {
+  const tree = TREES[source];
+  if (!existsSync(tree)) return;
+  const referenced = new Set(manifest.map(expectedFolder).filter(Boolean));
+  for (const child of readdirSync(tree, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    if (child.isDirectory() && !referenced.has(child.name)) {
+      err(`[${source}] orphan folder '${TREE_NAMES[source]}/${child.name}/' not referenced by its manifest`);
+    }
+  }
+}
+
+function build(demos) {
+  rmSync(DIST, { recursive: true, force: true });
+  mkdirSync(DIST, { recursive: true });
+  cpSync(join(ROOT, 'index.html'), join(DIST, 'index.html'));
+  for (const [source, tree] of Object.entries(TREES)) {
+    if (!existsSync(tree)) continue;
+    mkdirSync(join(DIST, TREE_NAMES[source]), { recursive: true });
+    for (const child of readdirSync(tree, { withFileTypes: true })) {
+      if (child.isDirectory()) {
+        cpSync(join(tree, child.name), join(DIST, TREE_NAMES[source], child.name), { recursive: true });
+      }
+    }
+  }
+  // Inject derived entry paths; sort curated first (by id), then community
+  demos.sort((a, b) => {
+    const rank = (d) => (d.source === 'curated' ? 0 : 1);
+    return rank(a) - rank(b) || String(a.id).localeCompare(String(b.id));
+  });
+  for (const d of demos) {
+    const entry = derivedEntry(d.source, d);
+    if (entry) d.entry = entry;
+  }
+  writeFileSync(join(DIST, 'demos.json'), `${JSON.stringify({ demos }, null, 2)}\n`);
+  console.log(`built dist/ with ${demos.length} demo(s)`);
+}
+
+function main() {
+  const check = process.argv.includes('--check');
+
+  if (!check) {
+    for (const [source, path] of Object.entries(MANIFESTS)) {
+      if (existsSync(path)) {
+        const demos = readManifest(path) ?? [];
+        autofixFolders(source, demos);
+      }
+    }
+  }
+
+  const seenIds = new Set();
+  const allDemos = [];
+  for (const [source, path] of Object.entries(MANIFESTS)) {
+    const demos = loadManifest(path, source, seenIds);
+    checkOrphanFolders(source, demos);
+    allDemos.push(...demos);
+  }
+
+  if (errors.length) {
+    console.error(`validation FAILED with ${errors.length} error(s):`);
+    for (const e of errors) console.error(`  - ${e}`);
+    return 1;
+  }
+
+  const curated = allDemos.filter((d) => d.source === 'curated').length;
+  console.log(`validation OK (${curated} curated, ${allDemos.length - curated} community)`);
+  if (!check) build(allDemos);
+  return 0;
+}
+
+process.exit(main());

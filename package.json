@@ -1,0 +1,13 @@
+{
+  "name": "local-llm-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browsable results from local LLM experiments, built and deployed via GitHub Pages",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/build.mjs --check",
+    "new-demo": "node scripts/new-demo.mjs",
+    "preview": "npm run build && python3 -m http.server -d dist 8000"
+  }
+}
