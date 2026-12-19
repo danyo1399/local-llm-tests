@@ -11,6 +11,9 @@
  *   --model        model name (folder slug is derived from it) [required]
  *   --engine       inference engine [required]
  *   --harness      agent/harness used to produce the demo (also added to folder name)
+ *   --variant      variant slug for multiple versions of one demo (e.g. temp-1);
+ *                  auto-numbered (v2, v3, ...) when omitted and the
+ *                  (id, model, harness) combination already exists
  *   --title        display title (default: id)
  *   --description  short description
  *   --prompt       reproduction prompt step; repeat for multiple steps
@@ -25,7 +28,7 @@ import { parseArgs } from 'node:util';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expectedFolder } from './lib.mjs';
+import { expectedFolder, versionKey } from './lib.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -35,6 +38,7 @@ const { values: args } = parseArgs({
     model: { type: 'string' },
     engine: { type: 'string' },
     harness: { type: 'string' },
+    variant: { type: 'string' },
     title: { type: 'string' },
     description: { type: 'string', default: '' },
     prompt: { type: 'string', multiple: true },
@@ -78,16 +82,39 @@ if (prompt.some((s) => !s)) fail('--prompt steps must not be empty');
 const treeName = args.community ? 'community' : 'demos';
 const tree = join(ROOT, treeName);
 const manifestPath = args.community ? join(tree, 'demos.json') : join(ROOT, 'demos.json');
-const folder = expectedFolder({ id, model: { name: model }, ...(args.harness ? { harness: args.harness } : {}) });
-const demoDir = join(tree, folder);
 const title = args.title ?? id;
 
 if (!existsSync(manifestPath)) fail(`manifest not found: ${manifestPath}`);
-if (existsSync(demoDir)) fail(`folder already exists: ${treeName}/${folder}/`);
 
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 if (!Array.isArray(manifest.demos)) fail(`${manifestPath}: missing 'demos' array`);
-if (manifest.demos.some((d) => d.id === id)) fail(`id '${id}' already exists in ${manifestPath}`);
+
+// Versioning: same (id, model, harness) may exist multiple times, distinguished
+// by variant. Auto-number v2, v3, ... when --variant is omitted.
+let variant = args.variant;
+if (!variant) {
+  const same = manifest.demos.filter(
+    (d) => d.id === id && d.model?.name === model && (d.harness ?? '') === (args.harness ?? '')
+  );
+  if (same.length) {
+    let n = 2;
+    while (same.some((d) => d.variant === `v${n}`)) n++;
+    variant = `v${n}`;
+  }
+}
+const entryTuple = {
+  id,
+  model: { name: model },
+  ...(args.harness ? { harness: args.harness } : {}),
+  ...(variant ? { variant } : {}),
+};
+if (manifest.demos.some((d) => versionKey(d) === versionKey(entryTuple))) {
+  fail(`a demo with id '${id}', model '${model}', harness '${args.harness ?? ''}', variant '${variant ?? ''}' already exists`);
+}
+
+const folder = expectedFolder(entryTuple);
+const demoDir = join(tree, folder);
+if (existsSync(demoDir)) fail(`folder already exists: ${treeName}/${folder}/`);
 
 // Placeholder demo page — replace with the LLM-generated output
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -128,6 +155,7 @@ const entry = {
   model: { name: model, settings },
   engine,
   ...(args.harness ? { harness: args.harness } : {}),
+  ...(variant ? { variant } : {}),
   libs,
   prompt,
   ...(args.community ? { author: args.author } : {}),
@@ -137,6 +165,7 @@ manifest.demos.push(entry);
 writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 
 console.log(`created ${treeName}/${folder}/`);
+if (variant) console.log(`  variant: ${variant}`);
 console.log(`  - index.html (placeholder — replace with demo output)`);
 console.log(`  - appended entry to ${args.community ? 'community/demos.json' : 'demos.json'}`);
 console.log(`next: replace the placeholder, then run: npm run build`);

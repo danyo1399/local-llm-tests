@@ -31,7 +31,7 @@ The scaffold handles these; no `entry` field needed — it's derived from
 
 | Field | Required | Notes |
 |---|---|---|
-| `id` | yes | lowercase, dashes; unique across curated + community |
+| `id` | yes | lowercase, dashes; a demo is `(id, model, harness, variant)` — share an `id` across versions |
 | `title` | default = id | display title |
 | `description` | no | short description for the gallery card |
 | `date` | yes | YYYY-MM-DD (defaults to today) |
@@ -39,6 +39,7 @@ The scaffold handles these; no `entry` field needed — it's derived from
 | `model.settings` | no | free-form JSON (temperature, top_p, …) |
 | `engine` | yes | inference engine, e.g. `omlx` |
 | `harness` | no | agent/harness used to produce the demo, e.g. `pi` |
+| `variant` | no | slug distinguishing versions of one demo (e.g. `temp-1`); `new-demo` auto-numbers (`v2`, …) when omitted |
 | `libs` | no | e.g. `three@0.160.0` |
 | `prompt` | no | array of strings — one per step; shown with per-step and "copy all" buttons |
 | `author` | yes (community) | your handle |

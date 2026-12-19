@@ -113,6 +113,12 @@
   .badge.lib { color: var(--blue); }
   .badge.author { color: var(--violet); }
   .badge.setting { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .badge.id { color: var(--faint); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; }
+  .version-tag {
+    flex: none; font-size: 10.5px; font-weight: 600; letter-spacing: .3px;
+    color: var(--blue); background: #14202e; border: 1px solid #24405c;
+    padding: 3px 9px; border-radius: 10px; white-space: nowrap;
+  }
 
   .prompt-label {
     margin: 16px 0 8px; font-size: 10.5px; color: var(--faint);
@@ -267,7 +273,11 @@ function promptHtml(d) {
 
 function card(d) {
   const community = d.source === 'community';
+  const versionTag = d._versions > 1
+    ? `<span class="version-tag">v${d._version} of ${d._versions}</span>`
+    : '';
   const badges = [
+    badge('id', d.id, 'id', d.id),
     d.model?.name ? badge('model', d.model.name, 'model', d.model.name) : '',
     d.engine ? badge('engine', d.engine, 'engine', d.engine) : '',
     d.harness ? badge('harness', d.harness, 'harness', d.harness) : '',
@@ -284,7 +294,7 @@ function card(d) {
     <div class="card ${community ? 'community' : ''}" data-entry="${esc(d.entry)}" data-title="${esc(d.title || d.id)}" data-community="${community ? 1 : 0}">
       <div class="card-top">
         <h3>${esc(d.title || d.id)}</h3>
-        ${community ? '<span class="community-tag">⚠ community</span>' : ''}
+        ${versionTag}${community ? '<span class="community-tag">⚠ community</span>' : ''}
       </div>
       ${d.description ? `<p class="desc">${esc(d.description)}</p>` : ''}
       <div class="badges">${badges}${settings}</div>
@@ -299,6 +309,7 @@ function card(d) {
 function matches(d) {
   if (!filter) return true;
   const { type, value } = filter;
+  if (type === 'id') return d.id === value;
   if (type === 'model') return d.model?.name === value;
   if (type === 'engine') return d.engine === value;
   if (type === 'harness') return d.harness === value;
@@ -306,8 +317,21 @@ function matches(d) {
   return true;
 }
 
+function computeVersions() {
+  const series = {};
+  for (const d of DEMOS) (series[d.id] ??= []).push(d);
+  for (const list of Object.values(series)) {
+    // oldest first → v1; stable within same date (manifest order preserved)
+    list.sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    list.forEach((d, i) => { d._version = i + 1; d._versions = list.length; });
+  }
+}
+
 function render() {
-  const visible = DEMOS.filter(matches);
+  computeVersions();
+  const visible = DEMOS.filter(matches).sort((a, b) =>
+    String(a.id).localeCompare(String(b.id)) || String(b.date || '').localeCompare(String(a.date || ''))
+  );
   const curated = visible.filter(d => d.source !== 'community');
   const community = visible.filter(d => d.source === 'community');
 

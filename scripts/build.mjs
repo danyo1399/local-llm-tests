@@ -17,7 +17,7 @@
 import { readdirSync, readFileSync, writeFileSync, existsSync, rmSync, mkdirSync, cpSync, renameSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { slugify, expectedFolder, modelOnlyFolder, derivedEntry, TREE_NAMES } from './lib.mjs';
+import { slugify, expectedFolder, folderPrefixes, versionKey, derivedEntry, TREE_NAMES } from './lib.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
@@ -37,8 +37,7 @@ const err = (msg) => errors.push(msg);
 
 /**
  * Rename stale folders to the convention when needed (build mode only):
- *   <tree>/<id>/                -> <tree>/<id>__<model-slug>[__<harness-slug>]/
- *   <tree>/<id>__<model-slug>/  -> same, with harness suffix added
+ * Migrates any stale prefix: <id>/, <id>__<model>/, <id>__<model>__<harness>/ -> expected folder.
  */
 function autofixFolders(source, demos) {
   const tree = TREES[source];
@@ -48,13 +47,11 @@ function autofixFolders(source, demos) {
     const { id } = demo;
     if (!exp || typeof id !== 'string') continue;
     if (existsSync(join(tree, exp))) continue;
-    const candidates = [join(tree, id)];
-    const noHarness = modelOnlyFolder(demo);
-    if (noHarness && noHarness !== exp) candidates.push(join(tree, noHarness));
+    const candidates = [id, ...folderPrefixes(demo)];
     for (const stale of candidates) {
-      if (existsSync(stale)) {
-        renameSync(stale, join(tree, exp));
-        console.log(`renamed ${TREE_NAMES[source]}/${stale.slice(tree.length + 1)}/ -> ${TREE_NAMES[source]}/${exp}/ (folder convention)`);
+      if (stale !== exp && existsSync(join(tree, stale))) {
+        renameSync(join(tree, stale), join(tree, exp));
+        console.log(`renamed ${TREE_NAMES[source]}/${stale}/ -> ${TREE_NAMES[source]}/${exp}/ (folder convention)`);
         break;
       }
     }
@@ -83,6 +80,9 @@ function validateEntry(demo, source, seenIds) {
   if (demo.harness !== undefined && (typeof demo.harness !== 'string' || !demo.harness.trim())) {
     err(`${where} harness must be a non-empty string when present`);
   }
+  if (demo.variant !== undefined && (typeof demo.variant !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(demo.variant))) {
+    err(`${where} variant '${demo.variant}' must be lowercase with dashes only (e.g. 'temp-1'), or omit it`);
+  }
   if (demo.prompt !== undefined) {
     if (!Array.isArray(demo.prompt) || demo.prompt.some((p) => typeof p !== 'string' || !p.trim())) {
       err(`${where} prompt must be an array of non-empty strings (one entry per step)`);
@@ -92,8 +92,11 @@ function validateEntry(demo, source, seenIds) {
   const { id } = demo;
   if (typeof id === 'string') {
     if (!ID_RE.test(id)) err(`${where} id '${id}' must match ${ID_RE}`);
-    if (seenIds.has(id)) err(`${where} duplicate id '${id}' (must be unique across curated + community)`);
-    seenIds.add(id);
+    const key = versionKey(demo);
+    if (seenIds.has(key)) {
+      err(`${where} duplicate demo: id '${id}' + model + harness + variant already exists (use 'variant' to distinguish versions)`);
+    }
+    seenIds.add(key);
   }
 
   const date = demo.date;
