@@ -28,7 +28,7 @@ import { parseArgs } from 'node:util';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expectedFolder, versionKey, nextVariant } from './lib.mjs';
+import { expectedFolder, versionKey, nextVariant, placeholderHtml } from './lib.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -106,36 +106,8 @@ const folder = expectedFolder(entryTuple);
 const demoDir = join(tree, folder);
 if (existsSync(demoDir)) fail(`folder already exists: ${treeName}/${folder}/`);
 
-// Placeholder demo page — replace with the LLM-generated output
-const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const placeholder = `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${esc(title)}</title>
-<style>
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center;
-         background: #0f1419; color: #e6edf3;
-         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
-  main { text-align: center; padding: 24px; }
-  h1 { font-weight: normal; }
-  p { color: #8b98a5; }
-  code { background: #1a2129; padding: 2px 6px; border-radius: 4px; }
-</style>
-</head>
-<body>
-<main>
-  <h1>${esc(title)}</h1>
-  <p>⏳ Demo pending — replace <code>index.html</code> with the generated output.</p>
-  <p>Model: ${esc(model)} · Engine: ${esc(engine)}</p>
-</main>
-</body>
-</html>
-`;
-
 mkdirSync(demoDir, { recursive: true });
-writeFileSync(join(demoDir, 'index.html'), placeholder);
+writeFileSync(join(demoDir, 'index.html'), placeholderHtml({ id, title, model: { name: model }, engine }));
 
 const entry = {
   id,

@@ -39,6 +39,37 @@ export function versionKey(demo) {
   return [demo.id, demo.model?.name ?? '', demo.harness ?? '', demo.variant ?? ''].join('\u0000');
 }
 
+/** Placeholder demo page (shared by new-demo and fork-demo). */
+export function placeholderHtml(demo) {
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const title = demo.title ?? demo.id;
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${esc(title)}</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+         background: #0f1419; color: #e6edf3;
+         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+  main { text-align: center; padding: 24px; }
+  h1 { font-weight: normal; }
+  p { color: #8b98a5; }
+  code { background: #1a2129; padding: 2px 6px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>${esc(title)}</h1>
+  <p>⏳ Demo pending — replace <code>index.html</code> with the regenerated output.</p>
+  <p>Model: ${esc(demo.model?.name ?? '')} · Engine: ${esc(demo.engine ?? '')}${demo.harness ? ` · Harness: ${esc(demo.harness)}` : ''}${demo.variant ? ` · Variant: ${esc(demo.variant)}` : ''}</p>
+</main>
+</body>
+</html>
+`;
+}
+
 /**
  * Next free variant slug (v2, v3, ...) for demos sharing the same
  * (id, model.name, harness). Returns null when the tuple is unused.
