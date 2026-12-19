@@ -48,7 +48,7 @@ The scaffold handles these; no `entry` field needed — it's derived from
 
 1. Scaffold: `npm run new-demo -- ... --community --author your-handle`
 2. Replace the placeholder `index.html` with your demo
-3. Validate: `npm run check`
+3. If you edited `community/demos.json` by hand instead of using `new-demo`, run `npm run sync` to create the folder; then validate with `npm run check`
 4. Open a pull request and complete the checklist. CI runs the same validator;
    the PR cannot merge until validation passes.
 

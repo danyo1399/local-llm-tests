@@ -7,6 +7,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "check": "node scripts/build.mjs --check",
+    "sync": "node scripts/sync.mjs",
     "new-demo": "node scripts/new-demo.mjs",
     "fork-demo": "node scripts/fork-demo.mjs",
     "preview": "npm run build && python3 -m http.server -d dist 8000"

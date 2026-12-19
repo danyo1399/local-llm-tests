@@ -15,6 +15,7 @@ community/
 └── <id>__<model-slug>/     community demos
 scripts/
 ├── build.mjs               validator + deterministic site builder
+├── sync.mjs                creates/renames folders to match manifests after hand edits
 ├── new-demo.mjs            scaffolds a new demo (auto-names the folder)
 ├── fork-demo.mjs           forks an existing demo, preserving all metadata
 └── lib.mjs                 shared helpers
@@ -47,6 +48,7 @@ Other commands:
 
 ```sh
 npm run fork-demo -- --from train --harness codex   # fork an existing demo (copies folder + metadata), overriding only what changes
+npm run sync     # after editing demos.json by hand: create/rename folders to match, then validate
 npm run check    # validate only (what CI runs on PRs; makes no changes)
 npm run build    # auto-fix folder names, validate, build dist/
 npm run preview  # build + serve dist/ at http://localhost:8000

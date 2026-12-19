@@ -46,6 +46,28 @@
       "prompt": [
         "Create a realistic interactive 3D horse with Three.js. make no mistakes"
       ]
+    },
+    {
+      "id": "3d-horse",
+      "title": "3D Horse",
+      "description": "Realistic interactive 3D horse rendered with three.js, generated from a single prompt.",
+      "date": "2026-12-19",
+      "model": {
+        "name": "Jundot/Qwen4-35B-A3B-oQ6h-mtp",
+        "settings": {
+          "temperature": 1,
+          "top_p": 0.95,
+          "top_k": 20
+        }
+      },
+      "engine": "omlx",
+      "harness": "pi",
+      "libs": [
+        "three@0.160.0"
+      ],
+      "prompt": [
+        "Create a realistic interactive 3D horse with Three.js. make no mistakes"
+      ]
     }
   ]
 }
