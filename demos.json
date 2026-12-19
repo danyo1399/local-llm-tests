@@ -16,9 +16,7 @@
       },
       "engine": "omlx",
       "harness": "pi",
-      "libs": [
-        "three@0.160.0"
-      ],
+      "libs": ["three@0.160.0"],
       "prompt": [
         "In a single HTML file, create a 3D train going around a track and under bridges. It should be charming and beautiful.",
         "Add human passenger carriages to the train",
@@ -40,9 +38,7 @@
       },
       "engine": "omlx",
       "harness": "opencode",
-      "libs": [
-        "three@0.160.0"
-      ],
+      "libs": ["three@0.160.0"],
       "prompt": [
         "Create a realistic interactive 3D horse with Three.js. make no mistakes"
       ]
@@ -62,9 +58,27 @@
       },
       "engine": "omlx",
       "harness": "pi",
-      "libs": [
-        "three@0.160.0"
-      ],
+      "libs": ["three@0.160.0"],
+      "prompt": [
+        "Create a realistic interactive 3D horse with Three.js. make no mistakes"
+      ]
+    },
+    {
+      "id": "3d-horse",
+      "title": "3D Horse",
+      "description": "Realistic interactive 3D horse rendered with three.js, generated from a single prompt.",
+      "date": "2026-12-19",
+      "model": {
+        "name": "araysuter/NemoChonk-Nano-95B-A7B-Preview-MLX-2bit-Vision-MTP",
+        "settings": {
+          "temperature": 1,
+          "top_p": 1,
+          "top_k": 0
+        }
+      },
+      "engine": "omlx",
+      "harness": "pi",
+      "libs": ["three@0.160.0"],
       "prompt": [
         "Create a realistic interactive 3D horse with Three.js. make no mistakes"
       ]

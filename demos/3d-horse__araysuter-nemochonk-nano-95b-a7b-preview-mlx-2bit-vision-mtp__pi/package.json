@@ -1,0 +1,17 @@
+{
+  "name": "equus-three-horse",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "bundle": "node scripts/bundle.mjs",
+    "check": "node --check src/main.js"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "vite": "^7.0.0"
+  }
+}
