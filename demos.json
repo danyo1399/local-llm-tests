@@ -53,7 +53,8 @@
         "settings": {
           "temperature": 1,
           "top_p": 0.95,
-          "top_k": 20
+          "top_k": 20,
+          "reasoning": "xhigh"
         }
       },
       "engine": "omlx",
@@ -82,6 +83,6 @@
       "prompt": [
         "Create a realistic interactive 3D horse with Three.js. make no mistakes"
       ]
-    }
+    },
   ]
 }
