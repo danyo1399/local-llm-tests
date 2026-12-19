@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
  * Fork an existing demo into a new version: copies its manifest entry
- * (metadata preserved), applies your overrides, and scaffolds a placeholder
- * index.html — the demo content must be regenerated under the new settings.
- * The source demo's HTML is never copied.
+ * (metadata preserved), applies your overrides, and creates an empty folder.
+ * The demo content must be regenerated under the new settings — validation
+ * fails until index.html exists.
  *
  * Usage:
  *   npm run fork-demo -- --from train --harness codex
@@ -23,7 +23,7 @@ import { parseArgs } from 'node:util';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expectedFolder, nextVariant, placeholderHtml } from './lib.mjs';
+import { expectedFolder, nextVariant } from './lib.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -123,11 +123,10 @@ if (existsSync(dstDir)) fail(`folder already exists: ${targetName}/${folder}/`);
 if (!existsSync(srcFolder)) fail(`source folder missing: ${expectedFolder(source)}`);
 
 mkdirSync(dstDir, { recursive: true });
-writeFileSync(join(dstDir, 'index.html'), placeholderHtml(entry));
 targetDemos.push(entry);
 writeFileSync(target.manifest, `${JSON.stringify({ demos: targetDemos }, null, 2)}\n`);
 
-console.log(`forked '${source.id}' -> ${targetName}/${folder}/`);
+console.log(`forked '${source.id}' -> ${targetName}/${folder}/ (empty)`);
 console.log(`  metadata copied from ${sourceTree.name}/${expectedFolder(source)}/ (HTML not copied)`);
 if (entry.variant) console.log(`  variant: ${entry.variant}`);
-console.log(`next: regenerate index.html under the new settings, then run: npm run build`);
+console.log(`next: generate index.html in the folder under the new settings, then run: npm run build`);
