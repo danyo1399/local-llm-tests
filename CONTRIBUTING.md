@@ -52,6 +52,13 @@ The scaffold handles these; no `entry` field needed — it's derived from
 4. Open a pull request and complete the checklist. CI runs the same validator;
    the PR cannot merge until validation passes.
 
+Tip: enable the pre-commit hook to run the same check locally before every
+commit (takes ~100ms):
+
+```
+git config core.hooksPath .githooks
+```
+
 ## What the build does
 
 - Validates both manifests (schema, id uniqueness across curated + community,

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Validate manifests and demo folders before committing (same check CI runs).
+# Fast (~100ms), so it is safe on every commit. Bypass with: git commit --no-verify
+npm run check --silent
