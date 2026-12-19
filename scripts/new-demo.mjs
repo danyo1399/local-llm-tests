@@ -28,7 +28,7 @@ import { parseArgs } from 'node:util';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expectedFolder, versionKey } from './lib.mjs';
+import { expectedFolder, versionKey, nextVariant } from './lib.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -91,17 +91,7 @@ if (!Array.isArray(manifest.demos)) fail(`${manifestPath}: missing 'demos' array
 
 // Versioning: same (id, model, harness) may exist multiple times, distinguished
 // by variant. Auto-number v2, v3, ... when --variant is omitted.
-let variant = args.variant;
-if (!variant) {
-  const same = manifest.demos.filter(
-    (d) => d.id === id && d.model?.name === model && (d.harness ?? '') === (args.harness ?? '')
-  );
-  if (same.length) {
-    let n = 2;
-    while (same.some((d) => d.variant === `v${n}`)) n++;
-    variant = `v${n}`;
-  }
-}
+let variant = args.variant ?? nextVariant(manifest.demos, { id, model: { name: model }, harness: args.harness });
 const entryTuple = {
   id,
   model: { name: model },

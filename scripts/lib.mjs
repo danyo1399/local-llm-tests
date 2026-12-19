@@ -39,6 +39,22 @@ export function versionKey(demo) {
   return [demo.id, demo.model?.name ?? '', demo.harness ?? '', demo.variant ?? ''].join('\u0000');
 }
 
+/**
+ * Next free variant slug (v2, v3, ...) for demos sharing the same
+ * (id, model.name, harness). Returns null when the tuple is unused.
+ * @param {object} entry demo-shaped: { id, model: { name }, harness? }
+ */
+export function nextVariant(demos, entry) {
+  const modelName = entry.model?.name;
+  const same = demos.filter(
+    (d) => d.id === entry.id && d.model?.name === modelName && (d.harness ?? '') === (entry.harness ?? '')
+  );
+  if (!same.length) return null;
+  let n = 2;
+  while (same.some((d) => d.variant === `v${n}`)) n++;
+  return `v${n}`;
+}
+
 /** Derived entry path (manifests no longer store entry). */
 export function derivedEntry(source, demo) {
   const folder = expectedFolder(demo);
