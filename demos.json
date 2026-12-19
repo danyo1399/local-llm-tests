@@ -39,7 +39,7 @@
         }
       },
       "engine": "omlx",
-      "harness": "pi",
+      "harness": "opencode",
       "libs": [
         "three@0.160.0"
       ],
