@@ -45,6 +45,19 @@
   .badge.engine { color: #ffd479; }
   .badge.lib { color: #8ec9ff; }
   .meta-date { margin-top: 12px; font-size: 11px; color: var(--muted); }
+  .prompt-box {
+    position: relative; margin-top: 10px;
+    border: 1px solid var(--card-border); border-radius: 8px;
+    background: #10161c; padding: 12px 14px; font-size: 12.5px;
+    line-height: 1.5; color: var(--text); white-space: pre-wrap;
+  }
+  .copy-btn {
+    position: absolute; top: 8px; right: 8px;
+    font-size: 11px; padding: 4px 10px; border-radius: 6px; border: none;
+    background: var(--badge-bg); color: var(--text); cursor: pointer;
+  }
+  .copy-btn:hover { background: var(--accent); color: #fff; }
+  .prompt-label { margin-top: 10px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
   details.settings { margin-top: 10px; font-size: 12px; color: var(--muted); }
   details.settings summary { cursor: pointer; }
   details.settings pre {
@@ -95,16 +108,36 @@ function render(manifest) {
         </details>`;
     }
 
+    let prompt = '';
+    if (d.prompt && d.prompt.trim()) {
+      prompt = `
+        <div class="prompt-label">Reproduce with a prompt</div>
+        <div class="prompt-box" data-prompt="${esc(d.prompt)}">${esc(d.prompt)}<button class="copy-btn" type="button">Copy</button></div>`;
+    }
+
     return `
       <a class="card" href="${esc(d.entry)}">
         <h2>${esc(d.title || d.id)}</h2>
         <p class="desc">${esc(d.description || '')}</p>
         <div class="badges">${badges}</div>
         ${settings}
+        ${prompt}
         ${d.date ? `<div class="meta-date">${esc(d.date)}</div>` : ''}
       </a>`;
   }).join('');
 }
+
+document.addEventListener('click', e => {
+  const btn = e.target.closest('.copy-btn');
+  if (!btn) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const box = btn.closest('.prompt-box');
+  navigator.clipboard.writeText(box.dataset.prompt || box.textContent).then(() => {
+    btn.textContent = 'Copied ✓';
+    setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+  });
+});
 
 fetch('demos.json')
   .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })

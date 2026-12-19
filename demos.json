@@ -16,7 +16,8 @@
         }
       },
       "engine": "TODO-engine",
-      "libs": ["three@0.160.0"]
+      "libs": ["three@0.160.0"],
+      "prompt": ""
     }
   ]
 }

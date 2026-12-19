@@ -31,10 +31,11 @@ demos/          one folder per demo
     "settings": { "temperature": 0.7, "top_p": 0.9 }
   },
   "engine": "inference engine + version",
-  "libs": ["three@0.160.0"]
+  "libs": ["three@0.160.0"],
+  "prompt": "optional: the prompt used to generate this demo, so viewers can try to replicate it"
 }
 ```
 
 3. Commit and push — the gallery updates automatically.
 
-Metadata fields: `id`, `title`, `description`, `entry`, `date`, `model.name`, `model.settings` (free-form), `engine`, `libs`.
+Metadata fields: `id`, `title`, `description`, `entry`, `date`, `model.name`, `model.settings` (free-form), `engine`, `libs`, `prompt` (optional — shown on the gallery card with a copy button so viewers can try to replicate the result with their own local model).
