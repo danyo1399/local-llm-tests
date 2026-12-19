@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Little Choo-Choo — 3D Train Ride</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #aee2f5; }
+  #overlay {
+    position: fixed; top: 18px; left: 22px; color: #fff; z-index: 10;
+    font-family: Georgia, 'Times New Roman', serif; pointer-events: none;
+    text-shadow: 0 2px 8px rgba(40, 60, 90, .45);
+  }
+  #overlay h1 { margin: 0; font-size: 28px; font-weight: normal; letter-spacing: 1px; }
+  #overlay p  { margin: 4px 0 0; font-size: 13px; opacity: .9; }
+  #followBtn {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    z-index: 10; font-family: Georgia, serif; font-size: 14px;
+    padding: 8px 20px; border: none; border-radius: 20px; cursor: pointer;
+    background: rgba(255,255,255,.85); color: #35506b;
+    box-shadow: 0 3px 12px rgba(30,50,80,.25); transition: background .2s;
+  }
+  #followBtn:hover { background: #fff; }
+</style>
+</head>
+<body>
+<div id="overlay">
+  <h1>🚂 Little Choo-Choo</h1>
+  <p>drag to orbit · scroll to zoom · click the button (or press F) to ride along</p>
+</div>
+<button id="followBtn">📷 Ride along</button>
+
+<script type="importmap">
+{ "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ---------- renderer / scene / camera ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xa8ddf0);
+scene.fog = new THREE.Fog(0xa8ddf0, 90, 260);
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, .1, 600);
+camera.position.set(60, 38, 60);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 3, 0);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.49;
+controls.maxDistance = 180;
+
+/* ---------- lights ---------- */
+scene.add(new THREE.HemisphereLight(0xcfeaff, 0x6f9b5a, 0.9));
+const sun = new THREE.DirectionalLight(0xfff2d8, 1.6);
+sun.position.set(70, 90, 30);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+const sc = sun.shadow.camera;
+sc.left = sc.bottom = -90; sc.right = sc.top = 90; sc.far = 300;
+scene.add(sun);
+
+/* ---------- helpers ---------- */
+const mat = (color, opts={}) => new THREE.MeshStandardMaterial({ color, roughness: .9, ...opts });
+function box(w, h, d, color, opts) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, opts));
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+
+/* ---------- ground ---------- */
+const ground = new THREE.Mesh(new THREE.CircleGeometry(300, 64), mat(0x79b95c));
+ground.rotation.x = -Math.PI/2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// soft grass patches for texture
+const patchGeo = new THREE.CircleGeometry(1, 20);
+const patchMat = mat(0x6cab4e);
+for (let i = 0; i < 60; i++) {
+  const p = new THREE.Mesh(patchGeo, patchMat);
+  const a = Math.random()*Math.PI*2, r = 10 + Math.random()*130;
+  p.position.set(Math.cos(a)*r, 0.01 + Math.random()*0.01, Math.sin(a)*r);
+  p.scale.setScalar(2 + Math.random()*5);
+  p.rotation.x = -Math.PI/2;
+  p.receiveShadow = true;
+  scene.add(p);
+}
+
+// pond
+const pond = new THREE.Mesh(new THREE.CircleGeometry(9, 40),
+  mat(0x4fa8d8, { roughness: .2, metalness: .1 }));
+pond.rotation.x = -Math.PI/2;
+pond.position.set(-38, 0.02, -52);
+pond.receiveShadow = true;
+scene.add(pond);
+
+/* ---------- track (circular, R = 42) ---------- */
+const R = 42;
+const trackGroup = new THREE.Group();
+scene.add(trackGroup);
+
+// gravel ballast ring
+const ballast = new THREE.Mesh(new THREE.RingGeometry(R-2.4, R+2.4, 128), mat(0x8d8577));
+ballast.rotation.x = -Math.PI/2;
+ballast.position.y = 0.03;
+ballast.receiveShadow = true;
+trackGroup.add(ballast);
+
+// rails (two toruses per rail line)
+for (const off of [-0.75, 0.75]) {
+  for (const y of [0.42]) {
+    const rail = new THREE.Mesh(new THREE.TorusGeometry(R + off, 0.09, 8, 160),
+      mat(0x9aa0a6, { roughness: .35, metalness: .8 }));
+    rail.rotation.x = Math.PI/2;
+    rail.position.y = y;
+    rail.castShadow = true;
+    trackGroup.add(rail);
+  }
+}
+// sleepers
+const sleeperGeo = new THREE.BoxGeometry(2.2, 0.14, 0.55);
+const sleeperMat = mat(0x6e4f33);
+const nSleepers = 150;
+const sleepers = new THREE.InstancedMesh(sleeperGeo, sleeperMat, nSleepers);
+sleepers.receiveShadow = true;
+const dummy = new THREE.Object3D();
+for (let i = 0; i < nSleepers; i++) {
+  const a = i / nSleepers * Math.PI * 2;
+  dummy.position.set(Math.cos(a)*R, 0.22, Math.sin(a)*R);
+  dummy.rotation.set(0, -a, 0);            // sleeper's long axis points radially (across the track)
+  dummy.updateMatrix();
+  sleepers.setMatrixAt(i, dummy.matrix);
+}
+trackGroup.add(sleepers);
+
+/* ---------- bridges (train passes underneath) ---------- */
+function makeBridge(stoneColor, deckColor) {
+  const g = new THREE.Group();
+  // piers (deck spans local x = radially across the track; train passes along local z)
+  for (const x of [-5.5, 5.5]) {
+    const pier = box(2.2, 5, 3.4, stoneColor);
+    pier.position.set(x, 2.5, 0);
+    g.add(pier);
+  }
+  // arch under the deck (arc plane spans local x, so the train drives through it)
+  const arch = new THREE.Mesh(
+    new THREE.TorusGeometry(3.9, 0.55, 10, 24, Math.PI),
+    mat(stoneColor));
+  arch.position.y = 1.2;
+  arch.castShadow = arch.receiveShadow = true;
+  g.add(arch);
+  // spandrel walls
+  for (const x of [-3.9, 3.9]) {
+    const wall = box(3.6, 3.6, 2.6, stoneColor);
+    wall.position.set(x, 2.8, 0);
+    g.add(wall);
+  }
+  const lintel = box(9.5, 1, 2.8, stoneColor);
+  lintel.position.set(0, 4.7, 0);
+  g.add(lintel);
+  // deck
+  const deck = box(14.5, 0.5, 3.2, deckColor);
+  deck.position.set(0, 5.4, 0);
+  g.add(deck);
+  // railings
+  for (const z of [-1.5, 1.5]) {
+    const railTop = box(14.5, 0.15, 0.15, deckColor);
+    railTop.position.set(0, 6.35, z);
+    g.add(railTop);
+    for (let x = -6.8; x <= 6.8; x += 1.7) {
+      const post = box(0.14, 1, 0.14, deckColor);
+      post.position.set(x, 5.9, z);
+      g.add(post);
+    }
+  }
+  // little lamp posts at the corners
+  for (const x of [-6.4, 6.4]) for (const z of [-1.2, 1.2]) {
+    const lamp = box(0.18, 1.6, 0.18, 0x3a3f44);
+    lamp.position.set(x, 6.4, z); g.add(lamp);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10),
+      mat(0xffe9a8, { emissive: 0xffd75e, emissiveIntensity: .9 }));
+    bulb.position.set(x, 7.25, z);
+    g.add(bulb);
+  }
+  return g;
+}
+for (const a of [Math.PI/2, Math.PI*1.5]) {
+  const b = makeBridge(0xb9b2a6, 0x8f6a4a);
+  b.position.set(Math.cos(a)*R, 0, Math.sin(a)*R);
+  b.rotation.y = -a;                    // deck crosses the track radially
+  scene.add(b);
+}
+
+/* ---------- train ---------- */
+function makeWheel(x, y, z, r = 0.42) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  const tire = new THREE.Mesh(
+    new THREE.CylinderGeometry(r, r, 0.22, 18).rotateZ(Math.PI/2),
+    mat(0x2b2b2b, { roughness: .5, metalness: .4 }));
+  tire.castShadow = true;
+  g.add(tire);
+  // gold hub so the spin is visible
+  const hub = new THREE.Mesh(
+    new THREE.CylinderGeometry(r*0.32, r*0.32, 0.3, 12).rotateZ(Math.PI/2),
+    mat(0xf1c40f, { roughness: .35, metalness: .5 }));
+  g.add(hub);
+  // cross of light spokes
+  for (const rot of [0, Math.PI/2]) {
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.26, r*1.75, 0.13),
+      mat(0xd8d2c4, { roughness: .6 }));
+    spoke.rotation.x = rot;
+    g.add(spoke);
+  }
+  g.userData.isWheel = true;
+  g.userData.r = r;
+  return g;
+}
+function makeLoco() {
+  const g = new THREE.Group();
+  const body = box(1.7, 1.5, 4.6, 0xc0392b); body.position.set(0, 1.35, 0); g.add(body);
+  const boiler = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 3.4, 16), mat(0xc0392b));
+  boiler.geometry.rotateX(Math.PI/2);
+  boiler.position.set(0, 1.7, -0.4);
+  boiler.castShadow = true; g.add(boiler);
+  const cab = box(1.8, 1.5, 1.5, 0x8e2419); cab.position.set(0, 2.35, 1.6); g.add(cab);
+  const roof = box(2.1, 0.18, 1.9, 0xf1c40f); roof.position.set(0, 3.2, 1.6); g.add(roof);
+  const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.1, 12), mat(0x2b2b2b));
+  chimney.position.set(0, 2.75, -1.7); chimney.castShadow = true; g.add(chimney);
+  const funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.22, 0.3, 12), mat(0x2b2b2b));
+  funnel.position.set(0, 3.35, -1.7); g.add(funnel);
+  // headlight
+  const light = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10),
+    mat(0xfff3c4, { emissive: 0xffe28a, emissiveIntensity: 1 }));
+  light.position.set(0, 2.15, -2.2); g.add(light);
+  // cowcatcher
+  const catcher = box(1.6, 0.5, 0.5, 0xf1c40f);
+  catcher.position.set(0, 0.62, -2.5); catcher.rotation.x = -0.5; g.add(catcher);
+  // wheels
+  for (const z of [-1.5, -0.4, 0.7]) for (const x of [-0.85, 0.85])
+    g.add(makeWheel(x, 0.42, z, 0.42));
+  for (const z of [1.6]) for (const x of [-0.85, 0.85])
+    g.add(makeWheel(x, 0.42, z, 0.35));
+  // smokestack anchor (local space: x, y, z)
+  g.userData.smoke = new THREE.Vector3(0, 3.6, -1.7);
+  return g;
+}
+function makeCar(color) {
+  const g = new THREE.Group();
+  const body = box(1.7, 1.2, 3.4, color); body.position.y = 1.35; g.add(body);
+  const roof = box(1.9, 0.22, 3.6, 0xf5f0e6); roof.position.y = 2.05; g.add(roof);
+  for (const z of [-1.1, 1.1]) for (const x of [-0.85, 0.85])
+    g.add(makeWheel(x, 0.42, z, 0.35));
+  return g;
+}
+function makeCoach(color) {
+  const g = new THREE.Group();
+  // underframe
+  const frame = box(1.5, 0.28, 4.6, 0x3a3f44); frame.position.y = 0.8; g.add(frame);
+  // body
+  const body = box(1.7, 1.35, 4.6, color); body.position.y = 1.6; g.add(body);
+  // cream trim band under the windows
+  const trim = box(1.76, 0.16, 4.64, 0xf5f0e6); trim.position.y = 1.06; g.add(trim);
+  // window bands (two per side) with mullions, center door between them
+  const glass = mat(0x2c5a75, { roughness: .1, metalness: .4, emissive: 0x8fd0f0, emissiveIntensity: .35 });
+  for (const x of [-0.87, 0.87]) {
+    for (const zc of [-1.15, 1.15]) {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.52, 1.8), glass);
+      band.position.set(x, 1.98, zc);
+      g.add(band);
+      for (let z = zc - 0.9; z <= zc + 0.91; z += 0.6) {
+        const mull = box(0.1, 0.58, 0.1, 0xf5f0e6);
+        mull.position.set(x, 1.98, z);
+        g.add(mull);
+      }
+    }
+    // center door
+    const d = box(0.09, 1.3, 0.66, 0xf5f0e6);
+    d.position.set(x, 1.55, 0);
+    g.add(d);
+    const dw = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.4, 0.4), glass);
+    dw.position.set(x, 1.98, 0);
+    g.add(dw);
+  }
+  // curved barrel roof (half-cylinder, axis along the car)
+  const roofGeo = new THREE.CylinderGeometry(0.98, 0.98, 4.75, 18, 1, false, Math.PI/2, Math.PI)
+    .rotateX(Math.PI/2);
+  const roof = new THREE.Mesh(roofGeo, mat(0xf5f0e6, { roughness: .7 }));
+  roof.position.y = 2.27;
+  roof.castShadow = true;
+  g.add(roof);
+  // bogie trucks: dark chassis + two small spoked wheels each
+  for (const z of [-1.6, 1.6]) {
+    const truck = box(1.35, 0.28, 0.95, 0x2b2b2b);
+    truck.position.set(0, 0.5, z);
+    g.add(truck);
+    for (const zz of [z - 0.32, z + 0.32]) for (const x of [-0.8, 0.8])
+      g.add(makeWheel(x, 0.42, zz, 0.32));
+  }
+  return g;
+}
+const consist = [
+  { make: makeCoach, color: 0x2980b9 },
+  { make: makeCoach, color: 0x27ae60 },
+  { make: makeCar,   color: 0xe67e22 },
+  { make: makeCar,   color: 0x8e44ad },
+  { make: makeCar,   color: 0x16a085 },
+];
+const loco = makeLoco();
+scene.add(loco);
+const cars = consist.map(({ make, color }) => {
+  const car = make(color); scene.add(car); return car;
+});
+
+const CAR_OFFSETS = [5.6, 10.8, 15.4, 19.6, 23.8];  // arc-length distance behind the loco
+const SPEED = 9;                           // world units / second
+let trainAngle = 0;
+
+function placeOnTrack(obj, angle) {
+  obj.position.set(Math.cos(angle)*R, 0, Math.sin(angle)*R);
+  obj.rotation.y = Math.PI - angle;        // model front (−z) points along direction of travel
+}
+
+/* ---------- trees ---------- */
+function makeTree(scale = 1) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 1.6, 8), mat(0x7a5230));
+  trunk.position.y = 0.8; trunk.castShadow = true; g.add(trunk);
+  const greens = [0x3e8948, 0x2f7a3d, 0x4f9d55];
+  const c = greens[Math.floor(Math.random()*greens.length)];
+  let y = 1.6;
+  for (let i = 0; i < 3; i++) {
+    const r = 1.5 - i*0.38;
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(r, 1.6, 9), mat(c));
+    cone.position.y = y + 0.6; cone.castShadow = true;
+    g.add(cone); y += 1.0;
+  }
+  g.scale.setScalar(scale);
+  return g;
+}
+function nearBridge(x, z) {
+  for (const a of [Math.PI/2, Math.PI*1.5]) {
+    const bx = Math.cos(a)*R, bz = Math.sin(a)*R;
+    if (Math.hypot(x-bx, z-bz) < 10) return true;
+  }
+  return false;
+}
+for (let i = 0; i < 90; i++) {
+  const a = Math.random()*Math.PI*2;
+  const r = 8 + Math.random()*140;
+  const x = Math.cos(a)*r, z = Math.sin(a)*r;
+  const d = Math.hypot(x, z);
+  if (Math.abs(d - R) < 5) continue;              // keep the track clear
+  if (Math.hypot(x+38, z+52) < 12) continue;      // keep the pond clear
+  if (nearBridge(x, z)) continue;
+  const t = makeTree(0.8 + Math.random()*1.1);
+  t.position.set(x, 0, z);
+  t.rotation.y = Math.random()*Math.PI;
+  scene.add(t);
+}
+
+/* ---------- houses ---------- */
+function makeHouse() {
+  const g = new THREE.Group();
+  const colors = [0xf7e7c3, 0xf3d2a5, 0xe8d5e0, 0xd9e8f0];
+  const walls = box(3.4, 2.4, 3, colors[Math.floor(Math.random()*colors.length)]);
+  walls.position.y = 1.2; g.add(walls);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.9, 1.9, 4), mat(0xb5533c));
+  roof.position.y = 3.3; roof.rotation.y = Math.PI/4; roof.castShadow = true;
+  g.add(roof);
+  const door = box(0.8, 1.4, 0.1, 0x6e4f33);
+  door.position.set(0, 0.7, 1.52); g.add(door);
+  return g;
+}
+[[-20, 18], [-8, -24], [14, 20], [22, -8], [-26, -6]].forEach(([x, z]) => {
+  const h = makeHouse();
+  h.position.set(x, 0, z);
+  h.rotation.y = Math.random()*Math.PI*2;
+  scene.add(h);
+});
+
+/* ---------- distant mountains ---------- */
+for (let i = 0; i < 14; i++) {
+  const a = i/14 * Math.PI*2 + Math.random()*0.3;
+  const r = 200 + Math.random()*30;
+  const h = 35 + Math.random()*45;
+  const m = new THREE.Mesh(new THREE.ConeGeometry(25 + Math.random()*20, h, 7),
+    mat(0x8fa8b8));
+  m.position.set(Math.cos(a)*r, h/2 - 2, Math.sin(a)*r);
+  scene.add(m);
+}
+/* ---------- clouds ---------- */
+const clouds = [];
+const cloudMat = mat(0xffffff, { roughness: 1 });
+for (let i = 0; i < 10; i++) {
+  const g = new THREE.Group();
+  const n = 3 + Math.floor(Math.random()*3);
+  for (let j = 0; j < n; j++) {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(2 + Math.random()*2.4, 12, 10), cloudMat);
+    s.position.set(j*2.6 - n, Math.random()*0.9, Math.random()*2 - 1);
+    s.scale.y = 0.62;
+    g.add(s);
+  }
+  g.userData = { angle: Math.random()*Math.PI*2, radius: 40 + Math.random()*130,
+                 y: 34 + Math.random()*18, speed: 0.008 + Math.random()*0.012 };
+  scene.add(g);
+  clouds.push(g);
+}
+
+/* ---------- smoke puffs ---------- */
+const smokeGeo = new THREE.SphereGeometry(0.5, 10, 10);
+const puffs = [];
+for (let i = 0; i < 42; i++) {
+  const p = new THREE.Mesh(smokeGeo,
+    new THREE.MeshLambertMaterial({ color: 0xf4f4f4, transparent: true, opacity: 0 }));
+  p.visible = false;
+  scene.add(p);
+  puffs.push({ mesh: p, life: -1 });
+}
+let puffTimer = 0;
+const smokeWorld = new THREE.Vector3();
+
+/* ---------- santa & sleigh flying overhead ---------- */
+function makeReindeer(lead) {
+  const g = new THREE.Group();
+  const fur = mat(0x8a5a2b);
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.8, 4, 10), fur);
+  body.geometry.rotateX(Math.PI/2);
+  body.castShadow = true;
+  g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 10), fur);
+  head.position.set(0, 0.32, -0.85);
+  head.castShadow = true;
+  g.add(head);
+  // red nose for the leader
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8),
+    mat(0xe74c3c, { emissive: 0xff2a1a, emissiveIntensity: lead ? 1.2 : 0.3 }));
+  nose.position.set(0, 0.3, -1.12);
+  g.add(nose);
+  // antlers
+  for (const x of [-0.14, 0.14]) {
+    const antler = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.42, 6), mat(0x5d3a1a));
+    antler.position.set(x, 0.66, -0.8);
+    antler.rotation.z = -x * 1.6;
+    g.add(antler);
+    const twig = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.2, 6), mat(0x5d3a1a));
+    twig.position.set(x * 1.5, 0.62, -0.8);
+    twig.rotation.z = -x * 2.6;
+    g.add(twig);
+  }
+  // tucked-in legs
+  for (const x of [-0.18, 0.18]) for (const z of [-0.3, 0.35]) {
+    const leg = box(0.12, 0.14, 0.5, 0x6e4520);
+    leg.position.set(x, -0.3, z);
+    g.add(leg);
+  }
+  // tail
+  const tail = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 6), mat(0xf5f0e6));
+  tail.position.set(0, 0.12, 0.78);
+  g.add(tail);
+  return g;
+}
+function makeSleighScene() {
+  const rig = new THREE.Group();
+
+  // --- sleigh ---
+  const sleigh = new THREE.Group();
+  const tub = box(1.3, 0.65, 2.4, 0xc0392b);
+  tub.position.y = 0.45;
+  sleigh.add(tub);
+  const front = box(1.3, 0.8, 0.3, 0xc0392b);
+  front.position.set(0, 0.75, -1.25);
+  front.rotation.x = 0.4;
+  sleigh.add(front);
+  for (const x of [-0.62, 0.62]) {
+    const runner = box(0.1, 0.1, 2.7, 0xf1c40f);
+    runner.position.set(x, 0.05, 0.1);
+    sleigh.add(runner);
+    const curl = box(0.1, 0.45, 0.1, 0xf1c40f);
+    curl.position.set(x, 0.2, -1.3);
+    curl.rotation.x = -0.55;
+    sleigh.add(curl);
+  }
+  // --- santa ---
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.75, 12), mat(0xc0392b));
+  torso.position.set(0, 1.1, 0.35);
+  torso.castShadow = true;
+  sleigh.add(torso);
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.14, 12), mat(0x2b2b2b));
+  belt.position.set(0, 1.0, 0.35);
+  sleigh.add(belt);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 12), mat(0xf0c8a0));
+  head.position.set(0, 1.72, 0.3);
+  sleigh.add(head);
+  const beard = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), mat(0xf5f0e6));
+  beard.position.set(0, 1.58, 0.12);
+  sleigh.add(beard);
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.55, 10), mat(0xc0392b));
+  hat.position.set(0, 2.1, 0.38);
+  hat.rotation.x = 0.35;
+  sleigh.add(hat);
+  const hatTrim = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.07, 8, 14), mat(0xf5f0e6));
+  hatTrim.position.set(0, 1.94, 0.34);
+  hatTrim.rotation.x = Math.PI/2 - 0.35;
+  sleigh.add(hatTrim);
+  const pom = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), mat(0xf5f0e6));
+  pom.position.set(0, 2.16, 0.62);
+  sleigh.add(pom);
+  // arms reaching for the reins
+  for (const x of [-0.3, 0.3]) {
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.55, 8), mat(0xc0392b));
+    arm.position.set(x, 1.3, 0.0);
+    arm.rotation.x = 1.1;
+    sleigh.add(arm);
+  }
+  // gift sack
+  const sack = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 10), mat(0xa8763e));
+  sack.position.set(0, 1.05, 1.25);
+  sack.scale.y = 1.15;
+  sack.castShadow = true;
+  sleigh.add(sack);
+  rig.add(sleigh);
+
+  // --- reindeer team ---
+  const leads = [makeReindeer(true), makeReindeer(false), makeReindeer(false)];
+  leads[0].position.set(0, 0.5, -3.4);
+  leads[1].position.set(-0.7, 0.5, -2.2);
+  leads[2].position.set(0.7, 0.5, -2.2);
+  leads.forEach(r => rig.add(r));
+  // reins (thin golden lines from santa's hands to the team)
+  const reinMat = new THREE.LineBasicMaterial({ color: 0xf1c40f });
+  const pts = [];
+  for (const x of [-0.25, 0.25]) {
+    const geo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(x, 1.25, -0.3), new THREE.Vector3(x * 1.5, 0.75, -3.2)]);
+    rig.add(new THREE.Line(geo, reinMat));
+  }
+  return { rig, leads };
+}
+const { rig: skyRig, leads: leads } = makeSleighScene();
+scene.add(skyRig);
+
+// twinkling gold-dust trail
+const dustGeo = new THREE.OctahedronGeometry(0.16);
+const dust = [];
+for (let i = 0; i < 24; i++) {
+  const d = new THREE.Mesh(dustGeo,
+    new THREE.MeshBasicMaterial({ color: 0xffe28a, transparent: true, opacity: 0 }));
+  d.visible = false;
+  scene.add(d);
+  dust.push({ mesh: d, life: -1 });
+}
+let dustTimer = 0;
+
+/* ---------- follow-cam ---------- */
+let follow = false;
+const btn = document.getElementById('followBtn');
+function toggleFollow() {
+  follow = !follow;
+  btn.textContent = follow ? '🛤️ Free camera' : '📷 Ride along';
+  controls.enabled = !follow;
+}
+btn.addEventListener('click', toggleFollow);
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'f') toggleFollow(); });
+
+/* ---------- animation ---------- */
+const clock = new THREE.Clock();
+const followPos = new THREE.Vector3();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  trainAngle += (SPEED / R) * dt;
+
+  placeOnTrack(loco, trainAngle);
+  cars.forEach((car, i) => placeOnTrack(car, trainAngle - CAR_OFFSETS[i] / R));
+
+  // spin wheels (axle is along local x; speed scales with wheel size)
+  for (const root of [loco, ...cars]) {
+    root.traverse(o => {
+      if (o.userData.isWheel) o.rotation.x -= (SPEED * dt) / o.userData.r;
+    });
+  }
+
+  // smoke
+  loco.updateMatrixWorld();
+  smokeWorld.copy(loco.userData.smoke).applyMatrix4(loco.matrixWorld);
+  puffTimer -= dt;
+  if (puffTimer <= 0) {
+    const dead = puffs.find(p => p.life < 0);
+    if (dead) {
+      dead.life = 0;
+      dead.mesh.visible = true;
+      dead.mesh.position.copy(smokeWorld);
+      dead.mesh.position.x += (Math.random()-.5)*0.2;
+      dead.mesh.position.z += (Math.random()-.5)*0.2;
+      dead.vel = new THREE.Vector3((Math.random()-.5)*0.3, 1.6 + Math.random()*0.8, (Math.random()-.5)*0.3);
+    }
+    puffTimer = 0.14;
+  }
+  for (const p of puffs) {
+    if (p.life < 0) continue;
+    p.life += dt;
+    if (p.life > 2.6) { p.life = -1; p.mesh.visible = false; continue; }
+    p.mesh.position.addScaledVector(p.vel, dt);
+    const k = p.life / 2.6;
+    p.mesh.scale.setScalar(0.4 + k * 1.9);
+    p.mesh.material.opacity = 0.65 * (1 - k);
+  }
+
+  // santa circles overhead (opposite direction to the train, with a gentle bob)
+  const skyAngle = -t * 0.14 + 2;
+  skyRig.position.set(Math.cos(skyAngle) * 34, 27 + Math.sin(t * 1.4) * 1.6, Math.sin(skyAngle) * 34);
+  skyRig.rotation.y = -skyAngle;                 // model front (−z) faces flight direction
+  skyRig.rotation.z = 0.12;                      // bank into the turn
+  // reindeer gallop bounce
+  leads.forEach((r, i) => r.position.y = 0.5 + Math.sin(t * 7 + i * 1.3) * 0.12);
+
+  // gold dust trail
+  dustTimer -= dt;
+  if (dustTimer <= 0) {
+    const dead = dust.find(d => d.life < 0);
+    if (dead) {
+      dead.life = 0;
+      dead.mesh.visible = true;
+      dead.mesh.position.copy(skyRig.position);
+      dead.mesh.position.y -= 0.6;
+      dead.vel = new THREE.Vector3((Math.random()-.5)*0.6, -0.4 - Math.random()*0.5, (Math.random()-.5)*0.6);
+      dead.spin = (Math.random()-.5) * 4;
+    }
+    dustTimer = 0.1;
+  }
+  for (const d of dust) {
+    if (d.life < 0) continue;
+    d.life += dt;
+    if (d.life > 1.8) { d.life = -1; d.mesh.visible = false; continue; }
+    d.mesh.position.addScaledVector(d.vel, dt);
+    d.mesh.rotation.y += d.spin * dt;
+    const k = d.life / 1.8;
+    d.mesh.scale.setScalar(1 - k * 0.7);
+    d.mesh.material.opacity = 0.9 * (1 - k);
+  }
+
+  // clouds drift
+  for (const c of clouds) {
+    c.userData.angle += c.userData.speed * dt;
+    c.position.set(Math.cos(c.userData.angle)*c.userData.radius,
+                   c.userData.y + Math.sin(t*0.4 + c.userData.radius)*0.6,
+                   Math.sin(c.userData.angle)*c.userData.radius);
+  }
+
+  // camera
+  if (follow) {
+    followPos.copy(loco.position);
+    const behind = trainAngle + Math.PI/2 + 0.5;      // offset back along the circle
+    camera.position.lerp(new THREE.Vector3(
+      followPos.x + Math.cos(behind) * 14,
+      followPos.y + 9,
+      followPos.z + Math.sin(behind) * 14
+    ), 1 - Math.pow(0.001, dt));
+    camera.lookAt(loco.position.x, 2.5, loco.position.z);
+  } else {
+    controls.update();
+  }
+
+  renderer.render(scene, camera);
+}
+animate();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
