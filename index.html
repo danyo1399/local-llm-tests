@@ -6,209 +6,417 @@
 <title>Local LLM Demo Results</title>
 <style>
   :root {
-    --bg: #0f1419;
-    --card: #1a2129;
-    --card-border: #2a3440;
-    --text: #e6edf3;
-    --muted: #8b98a5;
+    --bg: #0b0f14;
+    --bg-accent: #101823;
+    --card: #151d27;
+    --card-hover: #1a2430;
+    --border: #263140;
+    --border-hover: #4ea1ff;
+    --text: #e8eef4;
+    --muted: #92a1b3;
+    --faint: #5c6b7d;
     --accent: #4ea1ff;
-    --badge-bg: #22303d;
-    --warn-bg: #33270f;
-    --warn-border: #7a5c1e;
+    --green: #7ee2a8;
+    --amber: #ffd479;
+    --blue: #8ec9ff;
+    --violet: #e6a1ff;
+    --salmon: #ffb3a1;
+    --chip: #1e2936;
+    --warn-bg: #2b2210;
+    --warn-border: #6e5518;
     --warn-text: #ffd479;
   }
   * { box-sizing: border-box; }
+  html { scrollbar-color: #2c3947 var(--bg); }
   body {
-    margin: 0; padding: 32px 24px 64px;
-    background: var(--bg); color: var(--text);
+    margin: 0; min-height: 100vh;
+    background:
+      radial-gradient(1200px 500px at 15% -10%, #14202e 0%, transparent 60%),
+      radial-gradient(900px 400px at 90% -20%, #1a1626 0%, transparent 55%),
+      var(--bg);
+    color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-    max-width: 1100px; margin-inline: auto;
+    -webkit-font-smoothing: antialiased;
   }
-  header h1 { margin: 0 0 6px; font-size: 28px; }
-  header p  { margin: 0 0 28px; color: var(--muted); font-size: 14px; }
-  section { margin-bottom: 40px; }
-  section h2 { font-size: 19px; margin: 0 0 4px; }
-  section .section-note { margin: 0 0 16px; font-size: 13px; color: var(--muted); }
-  .warn-banner {
-    margin: 0 0 16px; padding: 10px 14px; border-radius: 8px; font-size: 13px;
-    background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text);
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 48px 28px 80px; }
+
+  /* ---------- header ---------- */
+  header { margin-bottom: 36px; }
+  .title-row { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -.5px; }
+  header .subtitle { margin: 8px 0 0; color: var(--muted); font-size: 14.5px; max-width: 640px; line-height: 1.5; }
+  .stats { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+  .stat {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 16px; font-size: 12px; color: var(--muted);
   }
-  #grid {
-    display: grid; gap: 16px;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  .stat b { display: block; font-size: 18px; color: var(--text); font-weight: 600; margin-bottom: 1px; }
+
+  /* ---------- filter bar ---------- */
+  #filters { display: none; gap: 8px; flex-wrap: wrap; margin-bottom: 26px; align-items: center; }
+  #filters.active { display: flex; }
+  #filters .label { font-size: 12px; color: var(--faint); margin-right: 2px; }
+  .filter-chip {
+    font-size: 12px; padding: 5px 12px; border-radius: 14px; cursor: pointer;
+    background: var(--accent); color: #08111c; border: none; font-weight: 600;
   }
-  a.card {
-    display: block; text-decoration: none; color: inherit;
-    background: var(--card); border: 1px solid var(--card-border);
-    border-radius: 10px; padding: 18px 20px;
-    transition: border-color .15s, transform .15s;
+  .filter-clear {
+    font-size: 12px; padding: 5px 12px; border-radius: 14px; cursor: pointer;
+    background: transparent; color: var(--muted); border: 1px solid var(--border);
   }
-  a.card:hover { border-color: var(--accent); transform: translateY(-2px); }
-  .card h3 { margin: 0 0 6px; font-size: 17px; }
-  .card p.desc { margin: 0 0 12px; font-size: 13px; color: var(--muted); line-height: 1.45; }
-  .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+  .filter-clear:hover { color: var(--text); border-color: var(--muted); }
+
+  /* ---------- sections ---------- */
+  section { margin-bottom: 48px; }
+  .section-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 18px; }
+  .section-head h2 { font-size: 20px; margin: 0; font-weight: 650; letter-spacing: -.2px; }
+  .section-head .count { font-size: 12.5px; color: var(--faint); }
+  .section-head .note { font-size: 12.5px; color: var(--faint); }
+  .grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); }
+  @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
+
+  /* ---------- cards ---------- */
+  .card {
+    background: linear-gradient(180deg, var(--card) 0%, #121924 100%);
+    border: 1px solid var(--border); border-radius: 14px;
+    padding: 22px 24px 18px; cursor: pointer; position: relative;
+    transition: border-color .18s, transform .18s, box-shadow .18s;
+  }
+  .card:hover {
+    border-color: var(--border-hover); transform: translateY(-3px);
+    box-shadow: 0 12px 32px rgba(0,0,0,.35);
+  }
+  .card.community { border-color: #4a3d1c; }
+  .card.community:hover { border-color: var(--warn-border); }
+  .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .card h3 { margin: 0 0 6px; font-size: 18px; font-weight: 650; letter-spacing: -.2px; }
+  .community-tag {
+    flex: none; font-size: 10.5px; font-weight: 600; letter-spacing: .4px;
+    color: var(--warn-text); background: var(--warn-bg); border: 1px solid var(--warn-border);
+    padding: 3px 9px; border-radius: 10px; text-transform: uppercase;
+  }
+  .card .desc { margin: 0 0 14px; font-size: 13.5px; color: var(--muted); line-height: 1.5; }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
   .badge {
-    font-size: 11px; padding: 3px 9px; border-radius: 12px;
-    background: var(--badge-bg); color: var(--text); white-space: pre-wrap;
+    font-size: 11.5px; padding: 3.5px 10px; border-radius: 12px;
+    background: var(--chip); border: 1px solid transparent; cursor: pointer;
+    transition: border-color .12s, background .12s; white-space: pre-wrap; color: var(--text);
+    font-family: inherit;
   }
-  .badge.model { color: #7ee2a8; }
-  .badge.engine { color: #ffd479; }
-  .badge.lib { color: #8ec9ff; }
-  .badge.author { color: #e6a1ff; }
-  .badge.harness { color: #ffb3a1; }
-  .meta-date { margin-top: 12px; font-size: 11px; color: var(--muted); }
-  details.settings { margin-top: 10px; font-size: 12px; color: var(--muted); }
-  details.settings summary { cursor: pointer; }
-  details.settings pre {
-    margin: 6px 0 0; padding: 8px 10px; border-radius: 6px;
-    background: #10161c; overflow-x: auto; font-size: 11px;
+  .badge:hover { border-color: var(--accent); }
+  .badge.static { cursor: default; }
+  .badge.static:hover { border-color: transparent; }
+  .badge.model { color: var(--green); }
+  .badge.engine { color: var(--amber); }
+  .badge.harness { color: var(--salmon); }
+  .badge.lib { color: var(--blue); }
+  .badge.author { color: var(--violet); }
+  .badge.setting { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  .prompt-label {
+    margin: 16px 0 8px; font-size: 10.5px; color: var(--faint);
+    text-transform: uppercase; letter-spacing: .8px; font-weight: 600;
   }
-  .prompt-box {
-    position: relative; margin-top: 10px;
-    border: 1px solid var(--card-border); border-radius: 8px;
-    background: #10161c; padding: 12px 14px; font-size: 12.5px;
-    line-height: 1.5; color: var(--text); white-space: pre-wrap;
-  }
-  .copy-btn {
-    position: absolute; top: 8px; right: 8px;
-    font-size: 11px; padding: 4px 10px; border-radius: 6px; border: none;
-    background: var(--badge-bg); color: var(--text); cursor: pointer;
-  }
-  .copy-btn:hover { background: var(--accent); color: #fff; }
-  .prompt-label { margin-top: 10px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .prompt-steps { border: 1px solid var(--border); border-radius: 10px; background: #0e141c; overflow: hidden; }
   .prompt-step {
-    position: relative; display: flex; gap: 8px; align-items: baseline;
-    padding: 7px 0; border-top: 1px dashed var(--card-border);
+    display: flex; gap: 10px; align-items: baseline;
+    padding: 9px 12px; border-top: 1px solid #1b2531; font-size: 12.5px; line-height: 1.5;
   }
-  .prompt-step:first-of-type { border-top: none; }
-  .step-num { flex: none; color: var(--muted); font-size: 11px; }
+  .prompt-step:first-child { border-top: none; }
+  .step-num {
+    flex: none; min-width: 18px; height: 18px; border-radius: 50%;
+    background: var(--chip); color: var(--muted); font-size: 10.5px;
+    display: inline-flex; align-items: center; justify-content: center;
+    transform: translateY(2px); font-weight: 600;
+  }
   .step-text { flex: 1 1 auto; }
-  .step-copy { position: static; flex: none; }
-  .hidden { display: none; }
-  #status { color: var(--muted); font-size: 14px; }
+  .step-copy {
+    flex: none; font-size: 10.5px; padding: 3px 9px; border-radius: 6px;
+    background: var(--chip); color: var(--muted); border: none; cursor: pointer;
+    font-family: inherit; transition: background .12s, color .12s;
+  }
+  .step-copy:hover { background: var(--accent); color: #08111c; }
+  .prompt-footer { padding: 8px 12px; border-top: 1px solid #1b2531; text-align: right; }
+
+  .card-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; }
+  .card-foot .date { font-size: 11.5px; color: var(--faint); }
+  .launch {
+    font-size: 12.5px; font-weight: 600; color: var(--accent);
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .card:hover .launch { text-decoration: underline; }
+
+  /* ---------- empty / status ---------- */
+  #status { color: var(--muted); font-size: 14px; margin: 20px 0; }
+  .empty { color: var(--faint); font-size: 13px; padding: 24px; border: 1px dashed var(--border); border-radius: 12px; text-align: center; }
+
+  /* ---------- modal ---------- */
+  #modal {
+    position: fixed; inset: 0; z-index: 100; display: none;
+    background: rgba(5, 8, 12, .82); backdrop-filter: blur(6px);
+  }
+  #modal.open { display: flex; flex-direction: column; }
+  .modal-bar {
+    flex: none; display: flex; align-items: center; gap: 12px;
+    padding: 12px 20px; border-bottom: 1px solid var(--border); background: #0d1319;
+  }
+  .modal-title { font-size: 14px; font-weight: 600; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .modal-warn {
+    font-size: 11.5px; color: var(--warn-text); background: var(--warn-bg);
+    border: 1px solid var(--warn-border); border-radius: 8px; padding: 3px 10px;
+  }
+  .modal-btn {
+    font-size: 12.5px; padding: 6px 14px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--chip); color: var(--text);
+    text-decoration: none; font-family: inherit;
+  }
+  .modal-btn:hover { border-color: var(--accent); }
+  .modal-btn.primary { background: var(--accent); color: #08111c; border-color: var(--accent); font-weight: 600; }
+  #modal-frame { flex: 1 1 auto; border: none; width: 100%; background: #fff; }
+
+  footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--border); font-size: 12px; color: var(--faint); }
+  footer a { color: var(--muted); }
 </style>
 </head>
 <body>
-<header>
-  <h1>🧪 Local LLM Demo Results</h1>
-  <p>Browsable results from local LLM experiments. Each card links to a self-contained demo.</p>
-</header>
+<div class="wrap">
+  <header>
+    <div class="title-row"><h1>🧪 Local LLM Demo Results</h1></div>
+    <p class="subtitle">Browsable results from local LLM experiments — self-contained web demos with the model, engine, harness, and prompts needed to reproduce each one.</p>
+    <div class="stats" id="stats"></div>
+  </header>
 
-<div id="status">Loading demos…</div>
+  <div id="filters"><span class="label">Filtering by</span></div>
+  <div id="status">Loading demos…</div>
 
-<section id="curated-section" class="hidden">
-  <h2>✅ Curated demos</h2>
-  <p class="section-note">Maintained in this repository and reviewed before merging.</p>
-  <div id="curated-grid"></div>
-</section>
+  <section id="curated-section" hidden>
+    <div class="section-head">
+      <h2>✅ Curated</h2><span class="count" id="curated-count"></span>
+      <span class="note">maintained in this repository, reviewed before merging</span>
+    </div>
+    <div class="grid" id="curated-grid"></div>
+  </section>
 
-<section id="community-section" class="hidden">
-  <h2>🌍 Community submissions</h2>
-  <div class="warn-banner">
-    ⚠ These demos are submitted via pull request and are <strong>not verified</strong>.
-    They run third-party code in your browser — open in a new tab and review the source if you are cautious.
+  <section id="community-section" hidden>
+    <div class="section-head">
+      <h2>🌍 Community</h2><span class="count" id="community-count"></span>
+      <span class="note">submitted via pull request — unverified third-party code</span>
+    </div>
+    <div class="grid" id="community-grid"></div>
+  </section>
+
+  <footer>
+    Built with a deterministic pipeline — see the
+    <a href="https://github.com/danyo1399/local-llm-tests" target="_blank" rel="noopener">repository</a>.
+  </footer>
+</div>
+
+<div id="modal" role="dialog" aria-modal="true">
+  <div class="modal-bar">
+    <span class="modal-title" id="modal-title"></span>
+    <span class="modal-warn" id="modal-warn" hidden>⚠ unverified community demo</span>
+    <a class="modal-btn" id="modal-tab" href="#" target="_blank" rel="noopener">Open in new tab ↗</a>
+    <button class="modal-btn primary" id="modal-close" type="button">Close ✕</button>
   </div>
-  <div id="community-grid"></div>
-</section>
+  <iframe id="modal-frame" title="demo preview" allow="fullscreen"></iframe>
+</div>
 
 <script>
-function esc(s) {
+let DEMOS = [];
+let filter = null; // { type, value }
+
+const esc = (s) => {
   const d = document.createElement('div');
   d.textContent = String(s ?? '');
   return d.innerHTML;
+};
+
+const FILTERABLE = { model: 'model', engine: 'engine', harness: 'harness', lib: 'libs' };
+
+function badge(cls, text, filterType, filterValue) {
+  const attrs = filterType && filterValue
+    ? ` class="badge ${cls}" data-filter="${filterType}:${esc(filterValue)}" role="button" tabindex="0"`
+    : ` class="badge ${cls} static"`;
+  return `<button type="button"${attrs}>${esc(text)}</button>`;
 }
 
-function badge(cls, text) {
-  return `<span class="badge ${cls}">${esc(text)}</span>`;
+function settingBadge(k, v) {
+  if (typeof v === 'object') return '';
+  return badge('setting', `${k}: ${v}`, null, null);
+}
+
+function promptHtml(d) {
+  const steps = Array.isArray(d.prompt)
+    ? d.prompt.filter(s => typeof s === 'string' && s.trim())
+    : [];
+  if (!steps.length) return '';
+  const rows = steps.map((s, i) => `
+    <div class="prompt-step">
+      <span class="step-num">${steps.length > 1 ? i + 1 : '•'}</span>
+      <span class="step-text">${esc(s)}</span>
+      <button class="step-copy" type="button" data-step="${esc(s)}">copy</button>
+    </div>`).join('');
+  const all = steps.length > 1
+    ? `<div class="prompt-footer"><button class="step-copy" type="button" data-copy-all="1">copy all steps</button></div>`
+    : '';
+  return `
+    <div class="prompt-label">Reproduce${steps.length > 1 ? ` — ${steps.length} steps` : ''}</div>
+    <div class="prompt-steps">${rows}${all}</div>`;
 }
 
 function card(d) {
+  const community = d.source === 'community';
   const badges = [
-    d.model?.name ? badge('model', d.model.name) : '',
-    d.engine ? badge('engine', d.engine) : '',
-    d.harness ? badge('harness', d.harness) : '',
-    ...(d.libs || []).map(l => badge('lib', l)),
-    d.source === 'community' && d.author ? badge('author', 'by ' + d.author) : '',
+    d.model?.name ? badge('model', d.model.name, 'model', d.model.name) : '',
+    d.engine ? badge('engine', d.engine, 'engine', d.engine) : '',
+    d.harness ? badge('harness', d.harness, 'harness', d.harness) : '',
+    ...(d.libs || []).map(l => badge('lib', l, 'lib', l)),
+    community && d.author ? badge('author', 'by ' + d.author) : '',
   ].join('');
 
-  let settings = '';
-  if (d.model?.settings && Object.keys(d.model.settings).length) {
-    settings = `
-      <details class="settings">
-        <summary>Model settings</summary>
-        <pre>${esc(JSON.stringify(d.model.settings, null, 2))}</pre>
-      </details>`;
-  }
-
-  let prompt = '';
-  const steps = Array.isArray(d.prompt)
-    ? d.prompt.filter(s => typeof s === 'string' && s.trim())
-    : (typeof d.prompt === 'string' && d.prompt.trim() ? [d.prompt] : []);
-  if (steps.length) {
-    const stepHtml = steps.map((s, i) => `
-      <div class="prompt-step">
-        <span class="step-num">${steps.length > 1 ? i + 1 + '.' : '•'}</span>
-        <span class="step-text">${esc(s)}</span>
-        <button class="copy-btn step-copy" type="button" data-step="${esc(s)}">Copy</button>
-      </div>`).join('');
-    const copyAll = steps.length > 1
-      ? `<button class="copy-btn" type="button" data-copy-all="1" style="position:static;margin-top:8px">Copy all</button>`
-      : '';
-    prompt = `
-      <div class="prompt-label">Reproduce with ${steps.length > 1 ? steps.length + ' steps' : 'a prompt'}</div>
-      <div class="prompt-box">${stepHtml}${copyAll}</div>`;
-  }
-
-  const external = d.source === 'community' ? ' target="_blank" rel="noopener"' : '';
+  const settings = Object.entries(d.model?.settings || {})
+    .filter(([k]) => k !== 'note')
+    .map(([k, v]) => settingBadge(k, v))
+    .join('');
 
   return `
-    <a class="card" href="${esc(d.entry)}"${external}>
-      <h3>${esc(d.title || d.id)}</h3>
-      <p class="desc">${esc(d.description || '')}</p>
-      <div class="badges">${badges}</div>
-      ${settings}
-      ${prompt}
-      ${d.date ? `<div class="meta-date">${esc(d.date)}</div>` : ''}
-    </a>`;
+    <div class="card ${community ? 'community' : ''}" data-entry="${esc(d.entry)}" data-title="${esc(d.title || d.id)}" data-community="${community ? 1 : 0}">
+      <div class="card-top">
+        <h3>${esc(d.title || d.id)}</h3>
+        ${community ? '<span class="community-tag">⚠ community</span>' : ''}
+      </div>
+      ${d.description ? `<p class="desc">${esc(d.description)}</p>` : ''}
+      <div class="badges">${badges}${settings}</div>
+      ${promptHtml(d)}
+      <div class="card-foot">
+        <span class="date">${esc(d.date || '')}</span>
+        <span class="launch">Preview demo →</span>
+      </div>
+    </div>`;
 }
 
-function render(manifest) {
-  const status = document.getElementById('status');
-  const all = manifest.demos || [];
-  const curated = all.filter(d => d.source !== 'community');
-  const community = all.filter(d => d.source === 'community');
-
-  status.textContent = all.length ? '' : 'No demos yet.';
-  document.getElementById('curated-grid').innerHTML = curated.map(card).join('');
-  document.getElementById('community-grid').innerHTML = community.map(card).join('');
-  document.getElementById('curated-section').classList.toggle('hidden', curated.length === 0);
-  document.getElementById('community-section').classList.toggle('hidden', community.length === 0);
+function matches(d) {
+  if (!filter) return true;
+  const { type, value } = filter;
+  if (type === 'model') return d.model?.name === value;
+  if (type === 'engine') return d.engine === value;
+  if (type === 'harness') return d.harness === value;
+  if (type === 'lib') return (d.libs || []).includes(value);
+  return true;
 }
 
+function render() {
+  const visible = DEMOS.filter(matches);
+  const curated = visible.filter(d => d.source !== 'community');
+  const community = visible.filter(d => d.source === 'community');
+
+  document.getElementById('status').textContent =
+    DEMOS.length && !visible.length ? 'No demos match this filter.' : '';
+
+  document.getElementById('curated-grid').innerHTML = curated.map(card).join('')
+    || (filter ? '' : '<div class="empty">No curated demos yet.</div>');
+  document.getElementById('community-grid').innerHTML = community.map(card).join('')
+    || (filter ? '' : '<div class="empty">No community submissions yet — see CONTRIBUTING.md.</div>');
+  document.getElementById('curated-count').textContent = `${curated.length}`;
+  document.getElementById('community-count').textContent = `${community.length}`;
+  document.getElementById('curated-section').hidden = curated.length === 0;
+  document.getElementById('community-section').hidden = community.length === 0;
+  document.getElementById('filters').classList.toggle('active', !!filter);
+}
+
+function renderFilters() {
+  const bar = document.getElementById('filters');
+  bar.querySelectorAll('.filter-chip, .filter-clear').forEach(n => n.remove());
+  if (!filter) return;
+  const chip = document.createElement('button');
+  chip.className = 'filter-chip';
+  chip.type = 'button';
+  chip.textContent = `${filter.type}: ${filter.value}`;
+  const clear = document.createElement('button');
+  clear.className = 'filter-clear';
+  clear.type = 'button';
+  clear.textContent = 'clear ✕';
+  clear.addEventListener('click', () => { filter = null; render(); renderFilters(); });
+  bar.append(chip, clear);
+}
+
+function renderStats() {
+  const uniq = (arr) => new Set(arr.filter(Boolean)).size;
+  const stats = [
+    [DEMOS.length, DEMOS.length === 1 ? 'demo' : 'demos'],
+    [uniq(DEMOS.map(d => d.model?.name)), 'model' + (uniq(DEMOS.map(d => d.model?.name)) === 1 ? '' : 's')],
+    [uniq(DEMOS.map(d => d.engine)), 'engine' + (uniq(DEMOS.map(d => d.engine)) === 1 ? '' : 's')],
+    [uniq(DEMOS.map(d => d.harness)), 'harness' + (uniq(DEMOS.map(d => d.harness)) === 1 ? '' : 's')],
+  ];
+  document.getElementById('stats').innerHTML =
+    stats.map(([n, label]) => `<div class="stat"><b>${n}</b>${esc(label)}</div>`).join('');
+}
+
+/* ---------- modal ---------- */
+const modal = document.getElementById('modal');
+const frame = document.getElementById('modal-frame');
+
+function openModal(entry, title, community) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-warn').hidden = !community;
+  document.getElementById('modal-tab').href = entry;
+  frame.src = entry;
+  modal.classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeModal() {
+  modal.classList.remove('open');
+  frame.src = 'about:blank';
+  document.body.style.overflow = '';
+}
+document.getElementById('modal-close').addEventListener('click', closeModal);
+modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && modal.classList.contains('open')) closeModal(); });
+
+/* ---------- events ---------- */
 document.addEventListener('click', e => {
-  const btn = e.target.closest('.copy-btn');
-  if (!btn) return;
-  e.preventDefault();
-  e.stopPropagation();
-  let text;
-  if (btn.dataset.copyAll) {
-    const box = btn.closest('.prompt-box');
-    text = [...box.querySelectorAll('.prompt-step')]
-      .map((s, i) => `${i + 1}. ${s.querySelector('.step-text').textContent}`)
-      .join('\n');
-  } else {
-    text = btn.dataset.step ?? '';
+  const filterEl = e.target.closest('[data-filter]');
+  if (filterEl) {
+    e.stopPropagation();
+    const [type, value] = filterEl.dataset.filter.split(':');
+    filter = (filter && filter.type === type && filter.value === value) ? null : { type, value };
+    render();
+    renderFilters();
+    return;
   }
-  navigator.clipboard.writeText(text).then(() => {
-    const old = btn.textContent;
-    btn.textContent = 'Copied ✓';
-    setTimeout(() => { btn.textContent = old; }, 1500);
-  });
+  const copyBtn = e.target.closest('.step-copy');
+  if (copyBtn) {
+    e.stopPropagation();
+    let text;
+    if (copyBtn.dataset.copyAll) {
+      const box = copyBtn.closest('.prompt-steps');
+      text = [...box.querySelectorAll('.prompt-step')]
+        .map((s, i) => `${i + 1}. ${s.querySelector('.step-text').textContent}`)
+        .join('\n');
+    } else {
+      text = copyBtn.dataset.step;
+    }
+    navigator.clipboard.writeText(text).then(() => {
+      const old = copyBtn.textContent;
+      copyBtn.textContent = 'copied ✓';
+      setTimeout(() => { copyBtn.textContent = old; }, 1500);
+    });
+    return;
+  }
+  const cardEl = e.target.closest('.card');
+  if (cardEl) {
+    openModal(cardEl.dataset.entry, cardEl.dataset.title, cardEl.dataset.community === '1');
+  }
 });
 
 fetch('demos.json')
   .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-  .then(render)
+  .then(manifest => {
+    DEMOS = manifest.demos || [];
+    document.getElementById('status').textContent = DEMOS.length ? '' : 'No demos yet.';
+    renderStats();
+    render();
+  })
   .catch(err => { document.getElementById('status').textContent = 'Failed to load demos: ' + err.message; });
 </script>
 </body>

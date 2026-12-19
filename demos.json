@@ -21,8 +21,7 @@
       ],
       "prompt": [
         "In a single HTML file, create a 3D train going around a track and under bridges. It should be charming and beautiful.",
-        "<fix prompt>",
-        "Add human passanger carriages to the train",
+        "Add human passenger carriages to the train",
         "Add santa claus flying over overhead"
       ]
     },
