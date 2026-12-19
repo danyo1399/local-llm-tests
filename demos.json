@@ -15,7 +15,7 @@
           "note": "placeholder — fill in actual settings"
         }
       },
-      "engine": "TODO-engine",
+      "engine": "omlx",
       "libs": ["three@0.160.0"],
       "prompt": ""
     }
