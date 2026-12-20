@@ -585,7 +585,7 @@ document.addEventListener('click', e => {
     openModal(row.dataset.entry, row.dataset.title, row.dataset.community === '1');
     return;
   }
-  const transcriptBtn = e.target.closest('[data-transcript]');
+  const transcriptBtn = e.target.closest('button[data-transcript]');
   if (transcriptBtn) {
     const row = transcriptBtn.closest('.version');
     openTranscript(row.dataset.entry, row.dataset.transcript, row.dataset.title + ' — transcript', row.dataset.community === '1');
