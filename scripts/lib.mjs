@@ -1,5 +1,5 @@
 /** Shared helpers for build.mjs and new-demo.mjs (no side effects). */
-import { readdirSync } from 'node:fs';
+import { readdirSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** Source name -> source-tree directory name. */
@@ -86,6 +86,80 @@ export function nextVariant(demos, entry) {
   let n = 2;
   while (same.some((d) => d.variant === `v${n}`)) n++;
   return `v${n}`;
+}
+
+/**
+ * Demo layout detection. Demos are produced by AI agents in whatever shape
+ * the agent's toolchain leaves behind, so the build resolves the entry
+ * instead of assuming one layout:
+ *   static        root index.html is a complete page (single file or built)
+ *   nested-build  root index.html is an unbuilt dev entry, but dist/ or
+ *                 build/ holds a built page -> promote that directory
+ *   needs-build   dev entry only, no build anywhere -> needs the manifest's
+ *                 'build' command (or a committed built page)
+ *   missing-entry no usable index.html anywhere
+ * @param {string} dir demo folder
+ */
+const NESTED_BUILD_DIRS = ['dist', 'build'];
+
+/** References that mean "unbuilt dev-server entry" (e.g. Vite's /src/main.js). */
+const DEV_ENTRY_RE = /(?:src|href)\s*=\s*["'](?:\/src\/|@vite\/|(?:\.\/)?src\/[^"']*\.js)/i;
+
+export function classifyDemoLayout(dir) {
+  const nested = NESTED_BUILD_DIRS.find((d) => existsSync(join(dir, d, 'index.html')));
+  const rootHtml = join(dir, 'index.html');
+  if (!existsSync(rootHtml)) {
+    return nested ? { kind: 'nested-build', buildDir: join(dir, nested) } : { kind: 'missing-entry' };
+  }
+  const html = readFileSync(rootHtml, 'utf8');
+  if (DEV_ENTRY_RE.test(html)) {
+    return nested ? { kind: 'nested-build', buildDir: join(dir, nested) } : { kind: 'needs-build' };
+  }
+  return { kind: 'static' };
+}
+
+/**
+ * Rewrite root-absolute src/href refs to relative ones, so a page works under
+ * any hosting base path (GitHub Pages serves under /<repo>/). Protocol-relative
+ * (//cdn...) and scheme URLs are untouched.
+ * @returns {{ html: string, count: number }}
+ */
+export function rewriteAbsoluteRefs(html) {
+  let count = 0;
+  // quoted: src="/assets/x.js" -> src="./assets/x.js"
+  let out = html.replace(/(\b(?:src|href)\s*=\s*)(["'])\/(?!\/)([^"']*)\2/gi, (_m, pre, q, path) => {
+    count++;
+    return `${pre}${q}./${path}${q}`;
+  });
+  // unquoted: src=/assets/x.js -> src=./assets/x.js (quoted refs already handled)
+  out = out.replace(/(\b(?:src|href)\s*=\s*)(\/)(?!\/)([^\s"'>]*)/gi, (m, pre, _s, path) => {
+    count++;
+    return `${pre}./${path}`;
+  });
+  return { html: out, count };
+}
+
+/**
+ * Local src/href refs in html that do not resolve to a file under dir.
+ * Skips absolute URLs, fragments, and root-absolute refs.
+ * @returns {string[]} list of unresolved refs
+ */
+export function findMissingRefs(dir, html) {
+  const missing = [];
+  // Scan markup only: strip script/style bodies (JS like `x.src = expr`
+  // would otherwise look like an attribute reference). Opening tags — and
+  // their src/href attributes — are kept.
+  const markup = html
+    .replace(/(<script\b[^>]*>)[\s\S]*?(<\/script>)/gi, '$1$2')
+    .replace(/(<style\b[^>]*>)[\s\S]*?(<\/style>)/gi, '$1$2');
+  const re = /(?:src|href)\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s"'>]+))/gi;
+  for (const m of markup.matchAll(re)) {
+    const ref = m[1] ?? m[2] ?? m[3];
+    if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(ref) || ref.startsWith('/')) continue;
+    const rel = ref.split('#')[0].split('?')[0];
+    if (rel && !existsSync(join(dir, rel))) missing.push(ref);
+  }
+  return missing;
 }
 
 /** Derived entry path (manifests no longer store entry). */

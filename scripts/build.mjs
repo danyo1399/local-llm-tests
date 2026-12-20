@@ -11,13 +11,25 @@
  *   curated:   demos/<id>__<model-slug>/index.html
  *   community: community/<id>__<model-slug>/index.html
  *
+ * Demos are agent-generated and may ship in any shape; the entry is resolved
+ * at copy time (see classifyDemoLayout()):
+ *   - static single-file/built page at the folder root -> copied as-is
+ *   - unbuilt dev entry with a nested dist//build/ page -> that build is
+ *     promoted to the demo root in dist/
+ *   - source-only project -> run the manifest's optional 'build' command
+ *     (shell, cwd = demo folder) before resolving, e.g.
+ *     "build": "npm ci && npx vite build --base=./"
+ * Absolute (root) src/href refs in the entry are rewritten to relative ones
+ * so demos work under the GitHub Pages project base path.
+ *
  * In build mode, folders named <id>/ are auto-renamed to the convention.
  * Exits non-zero with per-entry errors if validation fails.
  */
 import { readdirSync, readFileSync, writeFileSync, existsSync, rmSync, mkdirSync, cpSync, renameSync, statSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { slugify, expectedFolder, folderPrefixes, versionKey, derivedEntry, derivedTranscript, TREE_NAMES } from './lib.mjs';
+import { execFileSync } from 'node:child_process';
+import { slugify, expectedFolder, folderPrefixes, versionKey, derivedEntry, derivedTranscript, TREE_NAMES, classifyDemoLayout, rewriteAbsoluteRefs, findMissingRefs } from './lib.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
@@ -82,6 +94,9 @@ function validateEntry(demo, source, seenIds) {
   }
   if (demo.variant !== undefined && (typeof demo.variant !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(demo.variant))) {
     err(`${where} variant '${demo.variant}' must be lowercase with dashes only (e.g. 'temp-1'), or omit it`);
+  }
+  if (demo.build !== undefined && (typeof demo.build !== 'string' || !demo.build.trim())) {
+    err(`${where} 'build' must be a non-empty shell command when present`);
   }
   if (demo.prompt !== undefined) {
     if (!Array.isArray(demo.prompt) || demo.prompt.some((p) => typeof p !== 'string' || !p.trim())) {
@@ -174,6 +189,38 @@ function checkOrphanFolders(source, manifest) {
   }
 }
 
+/** Run the demo's optional 'build' command (only for source-only demos). */
+function runDemoBuild(demo, dir) {
+  console.log(`building ${dir.slice(ROOT.length + 1)}/: ${demo.build}`);
+  execFileSync('sh', ['-c', demo.build], { cwd: dir, stdio: 'inherit' });
+}
+
+/**
+ * Copy a demo folder into dist/, normalizing the layout:
+ * - promote a nested dist//build/ page to the demo root when the root
+ *   index.html is an unbuilt dev entry
+ * - skip node_modules/
+ * - rewrite root-absolute src/href refs to relative (Pages base-path safe)
+ * - fail on entry refs that do not resolve
+ */
+function copyDemo(tree, name, demo) {
+  const src = join(tree, name);
+  const layout = classifyDemoLayout(src);
+  const from = layout.kind === 'nested-build' ? layout.buildDir : src;
+  const dest = join(DIST, TREE_NAMES[demo.source], name);
+  cpSync(from, dest, { recursive: true, filter: (p) => basename(p) !== 'node_modules' });
+  const entryPath = join(dest, 'index.html');
+  const { html, count } = rewriteAbsoluteRefs(readFileSync(entryPath, 'utf8'));
+  if (count) {
+    writeFileSync(entryPath, html);
+    console.log(`  ${TREE_NAMES[demo.source]}/${name}: rewrote ${count} absolute URL ref(s) to relative`);
+  }
+  const missing = findMissingRefs(dest, html);
+  if (missing.length) {
+    err(`[${demo.source}] ${demo.id}: entry index.html references missing file(s): ${missing.join(', ')}`);
+  }
+}
+
 function build(demos) {
   rmSync(DIST, { recursive: true, force: true });
   mkdirSync(DIST, { recursive: true });
@@ -187,7 +234,12 @@ function build(demos) {
     mkdirSync(join(DIST, TREE_NAMES[source]), { recursive: true });
     for (const child of readdirSync(tree, { withFileTypes: true })) {
       if (child.isDirectory()) {
-        cpSync(join(tree, child.name), join(DIST, TREE_NAMES[source], child.name), { recursive: true });
+        const demo = demos.find((d) => d.source === source && expectedFolder(d) === child.name);
+        if (demo) {
+          copyDemo(tree, child.name, demo);
+        } else {
+          cpSync(join(tree, child.name), join(DIST, TREE_NAMES[source], child.name), { recursive: true });
+        }
       }
     }
   }
@@ -232,6 +284,19 @@ function main() {
     allDemos.push(...demos);
   }
 
+  // Resolve demo layouts: source-only demos must declare a 'build' command.
+  for (const demo of allDemos) {
+    const folder = expectedFolder(demo);
+    if (!folder) continue;
+    const dir = join(TREES[demo.source], folder);
+    if (classifyDemoLayout(dir).kind === 'needs-build' && !(typeof demo.build === 'string' && demo.build.trim())) {
+      err(
+        `[${demo.source}] ${demo.id}: index.html is an unbuilt dev entry — add a 'build' command to the manifest ` +
+          `(run at build time, cwd = demo folder) or commit a built page`
+      );
+    }
+  }
+
   if (errors.length) {
     console.error(`validation FAILED with ${errors.length} error(s):`);
     for (const e of errors) console.error(`  - ${e}`);
@@ -240,7 +305,35 @@ function main() {
 
   const curated = allDemos.filter((d) => d.source === 'curated').length;
   console.log(`validation OK (${curated} curated, ${allDemos.length - curated} community)`);
-  if (!check) build(allDemos);
+  if (!check) {
+    // Build source-only demos before copying, so dist/ gets their output.
+    for (const demo of allDemos) {
+      const folder = expectedFolder(demo);
+      if (!folder || !(typeof demo.build === 'string' && demo.build.trim())) continue;
+      const dir = join(TREES[demo.source], folder);
+      if (classifyDemoLayout(dir).kind !== 'needs-build') continue;
+      try {
+        runDemoBuild(demo, dir);
+      } catch (e) {
+        err(`[${demo.source}] ${demo.id}: build command failed (${e.message})`);
+        continue;
+      }
+      if (classifyDemoLayout(dir).kind === 'needs-build') {
+        err(`[${demo.source}] ${demo.id}: build command produced no dist/index.html or build/index.html`);
+      }
+    }
+    if (errors.length) {
+      console.error(`build FAILED with ${errors.length} error(s):`);
+      for (const e of errors) console.error(`  - ${e}`);
+      return 1;
+    }
+    build(allDemos);
+    if (errors.length) {
+      console.error(`build FAILED with ${errors.length} error(s):`);
+      for (const e of errors) console.error(`  - ${e}`);
+      return 1;
+    }
+  }
   return 0;
 }
 
