@@ -8,20 +8,16 @@ Browsable results from local LLM experiments — self-contained web demos (three
 
 ```
 index.html                  gallery page — fetches the built demos.json
-demos.json                  CURATED manifest (maintainer only)
-demos/                      curated demos, one folder each
-community/
-├── demos.json              COMMUNITY manifest (public PRs add entries here)
-└── <id>__<model-slug>/     community demos
+demos.json                  manifest (maintainer only)
+demos/                      demos, one folder each
 scripts/
 ├── build.mjs               validator + deterministic site builder
-├── sync.mjs                creates/renames folders to match manifests after hand edits
+├── sync.mjs                creates/renames folders to match the manifest after hand edits
 ├── new-demo.mjs            scaffolds a new demo (auto-names the folder)
 ├── fork-demo.mjs           forks an existing demo, preserving all metadata
 └── lib.mjs                 shared helpers
 package.json                npm scripts: build / check / new-demo / preview
 .github/workflows/ci.yml    validate on PR; build + deploy dist/ to Pages on main
-CONTRIBUTING.md             how the public submits demos via pull request
 dist/                       GENERATED (git-ignored) — what Pages serves
 ```
 
@@ -31,12 +27,7 @@ dist/                       GENERATED (git-ignored) — what Pages serves
 - **Versioning** — a demo is identified by `(id, model, harness, variant)`, not by `id` alone. Multiple versions of one demo (different settings, models, or harnesses) share the same `id` and are distinguished by `model`/`harness`/`variant`. `npm run new-demo` auto-numbers variants (`v2`, `v3`, …) when the combination already exists; the gallery tags cards with "vN of M" and the id badge filters to a demo's versions.
 - **Forking** — `npm run fork-demo -- --from <id> [--harness X | --model Y | --settings '…' …]` preserves every metadata field you don't override, but does **not** copy the demo HTML — the fork gets an empty folder, since the content must be regenerated under the new settings (validation fails until `index.html` exists). Auto-numbers the variant when the fork collides with an existing tuple.
 - **No `entry` field** in manifests — the entry path is derived from `id` + `model.name`:
-  `demos/<id>__<model-slug>/index.html` (or `community/...`).
-
-## Trust model
-
-- **Curated** (`demos/`, `demos.json`): maintainer-reviewed, merged directly.
-- **Community** (`community/`): submitted via pull request, CI-validated, displayed separately with a "not verified" warning. Community PRs may only add files under `community/`.
+  `demos/<id>__<model-slug>/index.html`.
 
 ## Commands
 
@@ -56,16 +47,39 @@ npm run preview  # build + serve dist/ at http://localhost:8000
 
 `prompt` is an array of strings (one entry per step); the gallery shows each step with its own copy button plus "copy all".
 
-Validation covers: required manifest fields (`id`, `date`, `engine`, `model.name`; community: `author`), id format + `(id, model, harness, variant)` uniqueness, date format, folder naming convention, entry files exist and are HTML, community demos staying inside their own folder, and orphan folders.
+Validation covers: required manifest fields (`id`, `date`, `engine`, `model.name`), id format + `(id, model, harness, variant)` uniqueness, date format, folder naming convention, entry files exist and are HTML, and orphan folders.
 
 `dist/` is deployed to GitHub Pages by CI on every push to `main`.
 
-## Adding a demo (maintainer)
+## Adding a demo
 
 1. `npm run new-demo -- --id <id> --model "<model>" --engine omlx ...` (creates folder + manifest entry + placeholder HTML)
 2. Replace the placeholder `index.html` with the generated demo
 3. `npm run build` and push to `main` — CI validates and deploys
 
-## Adding a demo (public)
+### Demos that need a build step
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) — submit via pull request.
+Most demos are a single `index.html` (or a built page with local assets) and
+need nothing else. If a demo ships as **unbuilt source** (e.g. a Vite project
+whose `index.html` still references `/src/...`), validation will fail until
+either:
+
+- the folder contains a built page (a committed build output, or a nested
+  `dist/`/`build/` directory — the build promotes it automatically), or
+- the manifest entry declares a `build` command, e.g.:
+
+  ```json
+  "build": "npm ci && npx vite build --base=./"
+  ```
+
+  It runs only in `npm run build` (deploy), not in `npm run check` (PR
+  validation), so PRs don't need network access.
+
+If you use `npm ci` in the command, the demo's `package-lock.json` must pin
+**all platforms'** optional dependencies (native binaries like rolldown/esbuild
+bindings). A lockfile generated on one machine may only pin that machine's
+binding and will fail on the Linux CI runner. Regenerate with:
+
+```sh
+rm -rf node_modules package-lock.json && npm install
+```

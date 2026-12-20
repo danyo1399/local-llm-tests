@@ -12,25 +12,25 @@ import { readdirSync, readFileSync, existsSync, mkdirSync, renameSync } from 'no
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { expectedFolder, folderPrefixes, TREE_NAMES } from './lib.mjs';
+import { expectedFolder, folderPrefixes } from './lib.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const MANIFESTS = {
-  curated: join(ROOT, 'demos.json'),
-  community: join(ROOT, 'community', 'demos.json'),
-};
+const MANIFEST = join(ROOT, 'demos.json');
 
 let changes = 0;
-for (const [source, manifestPath] of Object.entries(MANIFESTS)) {
-  if (!existsSync(manifestPath)) continue;
-  let demos;
-  try {
-    demos = JSON.parse(readFileSync(manifestPath, 'utf8')).demos ?? [];
-  } catch (e) {
-    console.error(`${manifestPath}: invalid JSON (${e.message}); run: npm run check`);
+{
+  if (!existsSync(MANIFEST)) {
+    console.error(`${MANIFEST}: not found; run: npm run check`);
     process.exit(1);
   }
-  const tree = join(ROOT, TREE_NAMES[source]);
+  let demos;
+  try {
+    demos = JSON.parse(readFileSync(MANIFEST, 'utf8')).demos ?? [];
+  } catch (e) {
+    console.error(`${MANIFEST}: invalid JSON (${e.message}); run: npm run check`);
+    process.exit(1);
+  }
+  const tree = join(ROOT, 'demos');
   mkdirSync(tree, { recursive: true });
 
   for (const demo of demos) {
@@ -45,10 +45,10 @@ for (const [source, manifestPath] of Object.entries(MANIFESTS)) {
     );
     if (stale) {
       renameSync(join(tree, stale), target);
-      console.log(`renamed ${TREE_NAMES[source]}/${stale}/ -> ${TREE_NAMES[source]}/${exp}/`);
+      console.log(`renamed demos/${stale}/ -> demos/${exp}/`);
     } else {
       mkdirSync(target, { recursive: true });
-      console.log(`created ${TREE_NAMES[source]}/${exp}/ (empty — generate index.html)`);
+      console.log(`created demos/${exp}/ (empty — generate index.html)`);
     }
     changes++;
   }
@@ -57,7 +57,7 @@ for (const [source, manifestPath] of Object.entries(MANIFESTS)) {
   const claimed = new Set(demos.map(expectedFolder).filter(Boolean));
   for (const child of readdirSync(tree, { withFileTypes: true })) {
     if (child.isDirectory() && !claimed.has(child.name)) {
-      console.warn(`warning: ${TREE_NAMES[source]}/${child.name}/ is not referenced by any manifest entry`);
+      console.warn(`warning: demos/${child.name}/ is not referenced by any manifest entry`);
     }
   }
 }

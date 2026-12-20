@@ -1,15 +1,18 @@
 #!/usr/bin/env node
 /**
- * Validate demo manifests and build dist/ for GitHub Pages.
+ * Validate the demo manifest and build dist/ for GitHub Pages.
  *
  * Usage:
  *   npm run build           # auto-fix folder names, validate, build dist/
  *   npm run check           # validate only, no changes (CI on PRs)
  *
  * Demo folders follow the convention <id>__<model-slug> (see slugify()).
- * Manifests do NOT contain entry paths — they are derived from id + model.name:
- *   curated:   demos/<id>__<model-slug>/index.html
- *   community: community/<id>__<model-slug>/index.html
+ * The manifest does NOT contain entry paths — they are derived from
+ * id + model.name:
+ *   demos/<id>__<model-slug>/index.html
+ *
+ * In build mode, folders named <id>/ are auto-renamed to the convention.
+ * Exits non-zero with per-entry errors if validation fails.
  *
  * Demos are agent-generated and may ship in any shape; the entry is resolved
  * at copy time (see classifyDemoLayout()):
@@ -21,28 +24,20 @@
  *     "build": "npm ci && npx vite build --base=./"
  * Absolute (root) src/href refs in the entry are rewritten to relative ones
  * so demos work under the GitHub Pages project base path.
- *
- * In build mode, folders named <id>/ are auto-renamed to the convention.
- * Exits non-zero with per-entry errors if validation fails.
  */
 import { readdirSync, readFileSync, writeFileSync, existsSync, rmSync, mkdirSync, cpSync, renameSync, statSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { slugify, expectedFolder, folderPrefixes, versionKey, derivedEntry, derivedTranscript, TREE_NAMES, classifyDemoLayout, rewriteAbsoluteRefs, findMissingRefs } from './lib.mjs';
+import { slugify, expectedFolder, folderPrefixes, versionKey, derivedEntry, derivedTranscript, classifyDemoLayout, rewriteAbsoluteRefs, findMissingRefs } from './lib.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
+const DEMOS_DIR = join(ROOT, 'demos');
+const MANIFEST = join(ROOT, 'demos.json');
 
 const ID_RE = /^[a-z0-9][a-z0-9-]*$/;
 const REQUIRED_FIELDS = ['id', 'date', 'engine']; // model validated separately
-const CROSS_ORIGIN_ESCAPE_RE = /(?:src|href)\s*=\s*["'][^"']*\.\.\//i;
-
-const TREES = { curated: join(ROOT, 'demos'), community: join(ROOT, 'community') };
-const MANIFESTS = {
-  curated: join(ROOT, 'demos.json'),
-  community: join(ROOT, 'community', 'demos.json'),
-};
 
 const errors = [];
 const err = (msg) => errors.push(msg);
@@ -51,27 +46,26 @@ const err = (msg) => errors.push(msg);
  * Rename stale folders to the convention when needed (build mode only):
  * Migrates any stale prefix: <id>/, <id>__<model>/, <id>__<model>__<harness>/ -> expected folder.
  */
-function autofixFolders(source, demos) {
-  const tree = TREES[source];
-  if (!existsSync(tree)) return;
+function autofixFolders(demos) {
+  if (!existsSync(DEMOS_DIR)) return;
   for (const demo of demos) {
     const exp = expectedFolder(demo);
     const { id } = demo;
     if (!exp || typeof id !== 'string') continue;
-    if (existsSync(join(tree, exp))) continue;
+    if (existsSync(join(DEMOS_DIR, exp))) continue;
     const candidates = [id, ...folderPrefixes(demo)];
     for (const stale of candidates) {
-      if (stale !== exp && existsSync(join(tree, stale))) {
-        renameSync(join(tree, stale), join(tree, exp));
-        console.log(`renamed ${TREE_NAMES[source]}/${stale}/ -> ${TREE_NAMES[source]}/${exp}/ (folder convention)`);
+      if (stale !== exp && existsSync(join(DEMOS_DIR, stale))) {
+        renameSync(join(DEMOS_DIR, stale), join(DEMOS_DIR, exp));
+        console.log(`renamed demos/${stale}/ -> demos/${exp}/ (folder convention)`);
         break;
       }
     }
   }
 }
 
-function validateEntry(demo, source, seenIds) {
-  const where = `[${source}] ${demo.id ?? '<missing id>'}:`;
+function validateEntry(demo, seenIds) {
+  const where = `[demos] ${demo.id ?? '<missing id>'}:`;
 
   for (const field of REQUIRED_FIELDS) {
     const value = demo[field];
@@ -82,9 +76,6 @@ function validateEntry(demo, source, seenIds) {
   const model = demo.model;
   if (typeof model?.name !== 'string' || !model.name.trim()) {
     err(`${where} model.name must be a non-empty string`);
-  }
-  if (source === 'community' && !String(demo.author ?? '').trim()) {
-    err(`${where} community demos require 'author'`);
   }
   if ('entry' in demo) {
     err(`${where} 'entry' is no longer used; remove it (it is derived from id + model.name)`);
@@ -124,18 +115,15 @@ function validateEntry(demo, source, seenIds) {
 
   const exp = expectedFolder(demo);
   if (exp) {
-    const entryPath = join(TREES[source], exp, 'index.html');
+    const entryPath = join(DEMOS_DIR, exp, 'index.html');
     if (!existsSync(entryPath)) {
-      err(`${where} missing ${TREE_NAMES[source]}/${exp}/index.html (folder must follow '<id>__<model-slug>[__<harness-slug>]' convention)`);
+      err(`${where} missing demos/${exp}/index.html (folder must follow '<id>__<model-slug>[__<harness-slug>]' convention)`);
     } else {
       const html = readFileSync(entryPath, 'utf8');
       if (!html.trim()) {
-        err(`${where} index.html is empty: ${TREE_NAMES[source]}/${exp}/index.html`);
+        err(`${where} index.html is empty: demos/${exp}/index.html`);
       } else if (!/<html/i.test(html)) {
-        err(`${where} index.html does not look like an HTML document: ${TREE_NAMES[source]}/${exp}/index.html`);
-      }
-      if (source === 'community' && CROSS_ORIGIN_ESCAPE_RE.test(html)) {
-        err(`${where} community demo must not reference files outside its folder ('../' in src/href)`);
+        err(`${where} index.html does not look like an HTML document: demos/${exp}/index.html`);
       }
     }
   }
@@ -150,7 +138,7 @@ function readManifest(path) {
   }
 }
 
-function loadManifest(path, source, seenIds) {
+function loadManifest(path, seenIds) {
   if (!existsSync(path)) {
     err(`missing manifest: ${path.slice(ROOT.length + 1)}`);
     return [];
@@ -172,26 +160,25 @@ function loadManifest(path, source, seenIds) {
       err(`${path.slice(ROOT.length + 1)}: each demo must be an object`);
       continue;
     }
-    validateEntry(demo, source, seenIds);
-    demos.push({ ...demo, source });
+    validateEntry(demo, seenIds);
+    demos.push(demo);
   }
   return demos;
 }
 
-function checkOrphanFolders(source, manifest) {
-  const tree = TREES[source];
-  if (!existsSync(tree)) return;
-  const referenced = new Set(manifest.map(expectedFolder).filter(Boolean));
-  for (const child of readdirSync(tree, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+function checkOrphanFolders(demos) {
+  if (!existsSync(DEMOS_DIR)) return;
+  const referenced = new Set(demos.map(expectedFolder).filter(Boolean));
+  for (const child of readdirSync(DEMOS_DIR, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
     if (child.isDirectory() && !referenced.has(child.name)) {
-      err(`[${source}] orphan folder '${TREE_NAMES[source]}/${child.name}/' not referenced by its manifest`);
+      err(`[demos] orphan folder 'demos/${child.name}/' not referenced by the manifest`);
     }
   }
 }
 
 /** Run the demo's optional 'build' command (only for source-only demos). */
 function runDemoBuild(demo, dir) {
-  console.log(`building ${dir.slice(ROOT.length + 1)}/: ${demo.build}`);
+  console.log(`building demos/${basename(dir)}/: ${demo.build}`);
   execFileSync('sh', ['-c', demo.build], { cwd: dir, stdio: 'inherit' });
 }
 
@@ -203,21 +190,21 @@ function runDemoBuild(demo, dir) {
  * - rewrite root-absolute src/href refs to relative (Pages base-path safe)
  * - fail on entry refs that do not resolve
  */
-function copyDemo(tree, name, demo) {
-  const src = join(tree, name);
+function copyDemo(name) {
+  const src = join(DEMOS_DIR, name);
   const layout = classifyDemoLayout(src);
   const from = layout.kind === 'nested-build' ? layout.buildDir : src;
-  const dest = join(DIST, TREE_NAMES[demo.source], name);
+  const dest = join(DIST, 'demos', name);
   cpSync(from, dest, { recursive: true, filter: (p) => basename(p) !== 'node_modules' });
   const entryPath = join(dest, 'index.html');
   const { html, count } = rewriteAbsoluteRefs(readFileSync(entryPath, 'utf8'));
   if (count) {
     writeFileSync(entryPath, html);
-    console.log(`  ${TREE_NAMES[demo.source]}/${name}: rewrote ${count} absolute URL ref(s) to relative`);
+    console.log(`  demos/${name}: rewrote ${count} absolute URL ref(s) to relative`);
   }
   const missing = findMissingRefs(dest, html);
   if (missing.length) {
-    err(`[${demo.source}] ${demo.id}: entry index.html references missing file(s): ${missing.join(', ')}`);
+    err(`[demos] ${name}: entry index.html references missing file(s): ${missing.join(', ')}`);
   }
 }
 
@@ -229,29 +216,20 @@ function build(demos) {
   const buildId = (process.env.GITHUB_SHA || `${Date.now()}`).slice(0, 7);
   const gallery = readFileSync(join(ROOT, 'index.html'), 'utf8').replaceAll('__BUILD_ID__', buildId);
   writeFileSync(join(DIST, 'index.html'), gallery);
-  for (const [source, tree] of Object.entries(TREES)) {
-    if (!existsSync(tree)) continue;
-    mkdirSync(join(DIST, TREE_NAMES[source]), { recursive: true });
-    for (const child of readdirSync(tree, { withFileTypes: true })) {
+  if (existsSync(DEMOS_DIR)) {
+    mkdirSync(join(DIST, 'demos'), { recursive: true });
+    for (const child of readdirSync(DEMOS_DIR, { withFileTypes: true })) {
       if (child.isDirectory()) {
-        const demo = demos.find((d) => d.source === source && expectedFolder(d) === child.name);
-        if (demo) {
-          copyDemo(tree, child.name, demo);
-        } else {
-          cpSync(join(tree, child.name), join(DIST, TREE_NAMES[source], child.name), { recursive: true });
-        }
+        copyDemo(child.name);
       }
     }
   }
-  // Inject derived entry paths; sort curated first (by id), then community
-  demos.sort((a, b) => {
-    const rank = (d) => (d.source === 'curated' ? 0 : 1);
-    return rank(a) - rank(b) || String(a.id).localeCompare(String(b.id));
-  });
+  // Inject derived entry paths; sort by id
+  demos.sort((a, b) => String(a.id).localeCompare(String(b.id)));
   for (const d of demos) {
-    const entry = derivedEntry(d.source, d);
+    const entry = derivedEntry(d);
     if (entry) d.entry = entry;
-    const transcript = derivedTranscript(ROOT, d.source, d);
+    const transcript = derivedTranscript(ROOT, d);
     if (transcript) {
       d.transcript = transcript;
       const size = statSync(join(ROOT, transcript)).size;
@@ -264,34 +242,32 @@ function build(demos) {
   console.log(`built dist/ with ${demos.length} demo(s)`);
 }
 
+function failBuild() {
+  console.error(`build FAILED with ${errors.length} error(s):`);
+  for (const e of errors) console.error(`  - ${e}`);
+  return 1;
+}
+
 function main() {
   const check = process.argv.includes('--check');
 
-  if (!check) {
-    for (const [source, path] of Object.entries(MANIFESTS)) {
-      if (existsSync(path)) {
-        const demos = readManifest(path) ?? [];
-        autofixFolders(source, demos);
-      }
-    }
+  if (!check && existsSync(MANIFEST)) {
+    const demos = readManifest(MANIFEST) ?? [];
+    autofixFolders(demos);
   }
 
   const seenIds = new Set();
-  const allDemos = [];
-  for (const [source, path] of Object.entries(MANIFESTS)) {
-    const demos = loadManifest(path, source, seenIds);
-    checkOrphanFolders(source, demos);
-    allDemos.push(...demos);
-  }
+  const allDemos = loadManifest(MANIFEST, seenIds);
+  checkOrphanFolders(allDemos);
 
   // Resolve demo layouts: source-only demos must declare a 'build' command.
   for (const demo of allDemos) {
     const folder = expectedFolder(demo);
     if (!folder) continue;
-    const dir = join(TREES[demo.source], folder);
+    const dir = join(DEMOS_DIR, folder);
     if (classifyDemoLayout(dir).kind === 'needs-build' && !(typeof demo.build === 'string' && demo.build.trim())) {
       err(
-        `[${demo.source}] ${demo.id}: index.html is an unbuilt dev entry — add a 'build' command to the manifest ` +
+        `[demos] ${demo.id}: index.html is an unbuilt dev entry — add a 'build' command to the manifest ` +
           `(run at build time, cwd = demo folder) or commit a built page`
       );
     }
@@ -303,36 +279,27 @@ function main() {
     return 1;
   }
 
-  const curated = allDemos.filter((d) => d.source === 'curated').length;
-  console.log(`validation OK (${curated} curated, ${allDemos.length - curated} community)`);
+  console.log(`validation OK (${allDemos.length} demo(s))`);
   if (!check) {
     // Build source-only demos before copying, so dist/ gets their output.
     for (const demo of allDemos) {
       const folder = expectedFolder(demo);
       if (!folder || !(typeof demo.build === 'string' && demo.build.trim())) continue;
-      const dir = join(TREES[demo.source], folder);
+      const dir = join(DEMOS_DIR, folder);
       if (classifyDemoLayout(dir).kind !== 'needs-build') continue;
       try {
         runDemoBuild(demo, dir);
       } catch (e) {
-        err(`[${demo.source}] ${demo.id}: build command failed (${e.message})`);
+        err(`[demos] ${demo.id}: build command failed (${e.message})`);
         continue;
       }
       if (classifyDemoLayout(dir).kind === 'needs-build') {
-        err(`[${demo.source}] ${demo.id}: build command produced no dist/index.html or build/index.html`);
+        err(`[demos] ${demo.id}: build command produced no dist/index.html or build/index.html`);
       }
     }
-    if (errors.length) {
-      console.error(`build FAILED with ${errors.length} error(s):`);
-      for (const e of errors) console.error(`  - ${e}`);
-      return 1;
-    }
+    if (errors.length) return failBuild();
     build(allDemos);
-    if (errors.length) {
-      console.error(`build FAILED with ${errors.length} error(s):`);
-      for (const e of errors) console.error(`  - ${e}`);
-      return 1;
-    }
+    if (errors.length) return failBuild();
   }
   return 0;
 }

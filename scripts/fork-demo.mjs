@@ -13,7 +13,6 @@
  * Options:
  *   --from       id of the demo to fork [required]
  *   --variant    which version to fork (default: newest by date)
- *   --to-tree    fork into community/ instead of the source's tree
  *
  * Any field flag overrides the copied value; omitted fields are preserved:
  *   --id --model --engine --harness --variant --title --description
@@ -41,7 +40,6 @@ const { values: args } = parseArgs({
     prompt: { type: 'string', multiple: true },
     libs: { type: 'string' },
     date: { type: 'string' },
-    toTree: { type: 'string' },
   },
 });
 
@@ -61,28 +59,22 @@ if (args.settings !== undefined) {
   }
 }
 
-// Locate source demo in either manifest (curated first)
-const trees = {
-  curated: { dir: join(ROOT, 'demos'), manifest: join(ROOT, 'demos.json') },
-  community: { dir: join(ROOT, 'community'), manifest: join(ROOT, 'community', 'demos.json') },
-};
+// Locate the source demo in the manifest
+const manifestPath = join(ROOT, 'demos.json');
+const treeDir = join(ROOT, 'demos');
 
 let source = null;
-let sourceTree = null;
-for (const [name, tree] of Object.entries(trees)) {
-  if (!existsSync(tree.manifest)) continue;
-  const demos = JSON.parse(readFileSync(tree.manifest, 'utf8')).demos ?? [];
-  const matches = demos.filter((d) => d.id === args.from);
-  if (!matches.length) continue;
+if (!existsSync(manifestPath)) fail(`manifest not found: ${manifestPath}`);
+const demos = JSON.parse(readFileSync(manifestPath, 'utf8')).demos ?? [];
+const matches = demos.filter((d) => d.id === args.from);
+if (!matches.length) fail(`no demo with id '${args.from}' found`);
+{
   const pick = args.variant
     ? matches.find((d) => d.variant === args.variant)
     : [...matches].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
-  if (!pick) fail(`no version '${args.variant}' of '${args.from}' in ${name}`);
+  if (!pick) fail(`no version '${args.variant}' of '${args.from}'`);
   source = pick;
-  sourceTree = { name, ...tree, demos };
-  break;
 }
-if (!source) fail(`no demo with id '${args.from}' found`);
 
 // Apply overrides
 const entry = JSON.parse(JSON.stringify(source)); // deep copy
@@ -97,36 +89,28 @@ if (args.prompt !== undefined) entry.prompt = args.prompt.map((s) => s.trim());
 if (args.libs !== undefined) entry.libs = args.libs.split(',').map((s) => s.trim()).filter(Boolean);
 if (args.date !== undefined) entry.date = args.date;
 
-// Target tree
-const targetName = args.toTree ?? sourceTree.name;
-if (!trees[targetName]) fail(`--to-tree must be 'curated' or 'community'`);
-const target = trees[targetName];
-const targetDemos = targetName === sourceTree.name
-  ? sourceTree.demos
-  : (JSON.parse(readFileSync(target.manifest, 'utf8')).demos ?? []);
-
 // Resolve variant: explicit --variant wins; otherwise auto-number only when
 // the forked tuple collides with an existing demo (e.g. forking itself).
 if (args.variant !== undefined) {
   entry.variant = args.variant;
 } else {
-  const auto = nextVariant(targetDemos, entry);
+  const auto = nextVariant(demos, entry);
   if (auto) entry.variant = auto;
   else delete entry.variant; // overrides changed the tuple: keep it clean
 }
 
 const folder = expectedFolder(entry);
-const srcFolder = join(sourceTree.dir, expectedFolder(source));
-const dstDir = join(target.dir, folder);
+const srcFolder = join(treeDir, expectedFolder(source));
+const dstDir = join(treeDir, folder);
 
-if (existsSync(dstDir)) fail(`folder already exists: ${targetName}/${folder}/`);
+if (existsSync(dstDir)) fail(`folder already exists: demos/${folder}/`);
 if (!existsSync(srcFolder)) fail(`source folder missing: ${expectedFolder(source)}`);
 
 mkdirSync(dstDir, { recursive: true });
-targetDemos.push(entry);
-writeFileSync(target.manifest, `${JSON.stringify({ demos: targetDemos }, null, 2)}\n`);
+demos.push(entry);
+writeFileSync(manifestPath, `${JSON.stringify({ demos }, null, 2)}\n`);
 
-console.log(`forked '${source.id}' -> ${targetName}/${folder}/ (empty)`);
-console.log(`  metadata copied from ${sourceTree.name}/${expectedFolder(source)}/ (HTML not copied)`);
+console.log(`forked '${source.id}' -> demos/${folder}/ (empty)`);
+console.log(`  metadata copied from demos/${expectedFolder(source)}/ (HTML not copied)`);
 if (entry.variant) console.log(`  variant: ${entry.variant}`);
 console.log(`next: generate index.html in the folder under the new settings, then run: npm run build`);

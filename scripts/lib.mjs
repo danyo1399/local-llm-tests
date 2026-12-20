@@ -2,9 +2,6 @@
 import { readdirSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** Source name -> source-tree directory name. */
-export const TREE_NAMES = { curated: 'demos', community: 'community' };
-
 /** Model name -> filesystem-safe slug: 'Jundot/Qwen4-35B' -> 'jundot-qwen4-35b'. */
 export function slugify(name) {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -163,9 +160,9 @@ export function findMissingRefs(dir, html) {
 }
 
 /** Derived entry path (manifests no longer store entry). */
-export function derivedEntry(source, demo) {
+export function derivedEntry(demo) {
   const folder = expectedFolder(demo);
-  return folder ? `${TREE_NAMES[source]}/${folder}/index.html` : null;
+  return folder ? `demos/${folder}/index.html` : null;
 }
 
 /**
@@ -174,12 +171,12 @@ export function derivedEntry(source, demo) {
  * Prefers transcript.md, then alphabetical; null when there is no transcript.
  * The gallery renders .md with marked and everything else as plain text.
  */
-export function derivedTranscript(root, source, demo) {
+export function derivedTranscript(root, demo) {
   const folder = expectedFolder(demo);
   if (!folder) return null;
   let files;
   try {
-    files = readdirSync(join(root, TREE_NAMES[source], folder));
+    files = readdirSync(join(root, 'demos', folder));
   } catch {
     return null;
   }
@@ -187,5 +184,5 @@ export function derivedTranscript(root, source, demo) {
     .filter((f) => /^transcript\.[A-Za-z0-9]+$/.test(f))
     .sort((a, b) => (a === 'transcript.md' ? -1 : b === 'transcript.md' ? 1 : a.localeCompare(b)));
   if (!matches.length) return null;
-  return `${TREE_NAMES[source]}/${folder}/${matches[0]}`;
+  return `demos/${folder}/${matches[0]}`;
 }

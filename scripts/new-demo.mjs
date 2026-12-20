@@ -21,8 +21,6 @@
  *   --settings     model settings as a JSON string, e.g. '{"temperature":0.7}'
  *   --libs         comma-separated list, e.g. "three@0.160.0"
  *   --date         YYYY-MM-DD (default: today)
- *   --community    scaffold under community/ instead of demos/ (requires --author)
- *   --author       author handle (community submissions)
  */
 import { parseArgs } from 'node:util';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -45,8 +43,6 @@ const { values: args } = parseArgs({
     settings: { type: 'string', default: '' },
     libs: { type: 'string', default: '' },
     date: { type: 'string' },
-    community: { type: 'boolean', default: false },
-    author: { type: 'string', default: '' },
   },
 });
 
@@ -60,7 +56,6 @@ if (!id) fail('--id is required');
 if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) fail(`--id '${id}' must match /^[a-z0-9][a-z0-9-]*$/`);
 if (!model) fail('--model is required');
 if (!engine) fail('--engine is required');
-if (args.community && !args.author.trim()) fail('--community requires --author');
 
 const date = args.date ?? new Date().toISOString().slice(0, 10);
 if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(new Date(`${date}T00:00:00Z`).getTime())) {
@@ -79,9 +74,8 @@ const libs = args.libs ? args.libs.split(',').map((s) => s.trim()).filter(Boolea
 const prompt = (args.prompt ?? []).map((s) => s.trim());
 if (prompt.some((s) => !s)) fail('--prompt steps must not be empty');
 
-const treeName = args.community ? 'community' : 'demos';
-const tree = join(ROOT, treeName);
-const manifestPath = args.community ? join(tree, 'demos.json') : join(ROOT, 'demos.json');
+const tree = join(ROOT, 'demos');
+const manifestPath = join(ROOT, 'demos.json');
 const title = args.title ?? id;
 
 if (!existsSync(manifestPath)) fail(`manifest not found: ${manifestPath}`);
@@ -104,7 +98,7 @@ if (manifest.demos.some((d) => versionKey(d) === versionKey(entryTuple))) {
 
 const folder = expectedFolder(entryTuple);
 const demoDir = join(tree, folder);
-if (existsSync(demoDir)) fail(`folder already exists: ${treeName}/${folder}/`);
+if (existsSync(demoDir)) fail(`folder already exists: demos/${folder}/`);
 
 mkdirSync(demoDir, { recursive: true });
 writeFileSync(join(demoDir, 'index.html'), placeholderHtml({ id, title, model: { name: model }, engine }));
@@ -120,14 +114,13 @@ const entry = {
   ...(variant ? { variant } : {}),
   libs,
   prompt,
-  ...(args.community ? { author: args.author } : {}),
 };
 manifest.demos.push(entry);
 
 writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 
-console.log(`created ${treeName}/${folder}/`);
+console.log(`created demos/${folder}/`);
 if (variant) console.log(`  variant: ${variant}`);
 console.log(`  - index.html (placeholder — replace with demo output)`);
-console.log(`  - appended entry to ${args.community ? 'community/demos.json' : 'demos.json'}`);
+console.log(`  - appended entry to demos.json`);
 console.log(`next: replace the placeholder, then run: npm run build`);

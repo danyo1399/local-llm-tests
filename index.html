@@ -17,13 +17,9 @@
     --green: #7ee2a8;
     --amber: #ffd479;
     --blue: #8ec9ff;
-    --violet: #e6a1ff;
     --salmon: #ffb3a1;
     --chip: #1e2936;
     --row: #111923;
-    --warn-bg: #2b2210;
-    --warn-border: #6e5518;
-    --warn-text: #ffd479;
   }
   * { box-sizing: border-box; }
   body {
@@ -69,17 +65,14 @@
     transition: border-color .18s, box-shadow .18s;
   }
   .card:hover { border-color: var(--border-hover); box-shadow: 0 12px 32px rgba(0,0,0,.35); }
-  .card.community { border-color: #4a3d1c; }
-  .card.community:hover { border-color: var(--warn-border); }
   .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
   .card h3 { margin: 0; font-size: 19px; font-weight: 650; letter-spacing: -.2px; }
   .tags { display: flex; gap: 6px; flex: none; }
-  .count-tag, .community-tag {
+  .count-tag {
     font-size: 10.5px; font-weight: 600; letter-spacing: .3px;
     padding: 3px 9px; border-radius: 10px; white-space: nowrap;
   }
   .count-tag { color: var(--blue); background: #14202e; border: 1px solid #24405c; }
-  .community-tag { color: var(--warn-text); background: var(--warn-bg); border: 1px solid var(--warn-border); text-transform: uppercase; }
   .card .desc { margin: 0 0 14px; font-size: 13.5px; color: var(--muted); line-height: 1.5; }
 
   .badge {
@@ -94,7 +87,6 @@
   .badge.engine { color: var(--amber); }
   .badge.harness { color: var(--salmon); }
   .badge.lib { color: var(--blue); }
-  .badge.author { color: var(--violet); }
   .badge.setting { color: var(--muted); font-variant-numeric: tabular-nums; }
   .badge.id { color: var(--faint); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; }
   .badges { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -163,7 +155,6 @@
   #modal.open { display: flex; flex-direction: column; }
   .modal-bar { flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--border); background: #0d1319; }
   .modal-title { font-size: 14px; font-weight: 600; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .modal-warn { font-size: 11.5px; color: var(--warn-text); background: var(--warn-bg); border: 1px solid var(--warn-border); border-radius: 8px; padding: 3px 10px; }
   .modal-btn { font-size: 12.5px; padding: 6px 14px; border-radius: 8px; cursor: pointer; border: 1px solid var(--border); background: var(--chip); color: var(--text); text-decoration: none; font-family: inherit; }
   .modal-btn:hover { border-color: var(--accent); }
   .modal-btn.primary { background: var(--accent); color: #08111c; border-color: var(--accent); font-weight: 600; }
@@ -210,20 +201,11 @@
   <div id="filters"><span class="label">Filtering by</span></div>
   <div id="status">Loading demos…</div>
 
-  <section id="curated-section" hidden>
+  <section id="demos-section" hidden>
     <div class="section-head">
-      <h2>✅ Curated</h2><span class="count" id="curated-count"></span>
-      <span class="note">maintained in this repository, reviewed before merging</span>
+      <h2>Demos</h2><span class="count" id="demos-count"></span>
     </div>
-    <div class="grid" id="curated-grid"></div>
-  </section>
-
-  <section id="community-section" hidden>
-    <div class="section-head">
-      <h2>🌍 Community</h2><span class="count" id="community-count"></span>
-      <span class="note">submitted via pull request — unverified third-party code</span>
-    </div>
-    <div class="grid" id="community-grid"></div>
+    <div class="grid" id="demos-grid"></div>
   </section>
 
   <footer>
@@ -235,7 +217,6 @@
 <div id="modal" role="dialog" aria-modal="true">
   <div class="modal-bar">
     <span class="modal-title" id="modal-title"></span>
-    <span class="modal-warn" id="modal-warn" hidden>⚠ unverified community demo</span>
     <button class="modal-btn" id="modal-copy-link" type="button">Copy link 🔗</button>
     <a class="modal-btn" id="modal-tab" href="#" target="_blank" rel="noopener">Open in new tab ↗</a>
     <button class="modal-btn primary" id="modal-close" type="button">Close ✕</button>
@@ -278,7 +259,6 @@ function groupSeries() {
       versions,
       title: versions[versions.length - 1].title || id,
       description: [...versions].reverse().map(v => v.description).find(Boolean) || '',
-      community: versions.some(v => v.source === 'community'),
     };
   });
 }
@@ -306,16 +286,14 @@ function versionRow(d) {
     .filter(([k, v]) => k !== 'note' && typeof v !== 'object')
     .map(([k, v]) => badge('setting', `${k}: ${v}`, null, null))
     .join('');
-  const community = d.source === 'community';
   return `
-    <div class="version" data-entry="${esc(d.entry)}" data-transcript="${esc(d.transcript || '')}" data-title="${esc(d.title || d.id)}" data-community="${community ? 1 : 0}">
+    <div class="version" data-entry="${esc(d.entry)}" data-transcript="${esc(d.transcript || '')}" data-title="${esc(d.title || d.id)}">
       <div class="version-head" role="button" tabindex="0" aria-expanded="false">
         <span class="v-num">v${d._version}</span>
         <span class="v-summary">
           ${badge('harness', d.harness || 'no harness', 'harness', d.harness)}
           ${badge('engine', d.engine, 'engine', d.engine)}
           ${badge('model', d.model?.name, 'model', d.model?.name)}
-          ${community && d.author ? badge('author', 'by ' + d.author) : ''}
           <span class="v-settings">${settings}</span>
         </span>
         <span class="v-date">${esc(d.date || '')}</span>
@@ -341,12 +319,11 @@ function seriesCard(s, visibleVersions) {
   ].join('');
 
   return `
-    <div class="card ${s.community ? 'community' : ''}">
+    <div class="card">
       <div class="card-top">
         <h3>${esc(s.title)}</h3>
         <span class="tags">
           ${s.versions.length > 1 ? `<span class="count-tag">${s.versions.length} versions</span>` : ''}
-          ${s.community ? '<span class="community-tag">⚠ community</span>' : ''}
         </span>
       </div>
       ${s.description ? `<p class="desc">${esc(s.description)}</p>` : ''}
@@ -404,20 +381,13 @@ function render() {
     .map(s => ({ s, versions: s.versions.filter(matches) }))
     .filter(x => x.versions.length);
 
-  const curated = rendered.filter(x => !x.s.community);
-  const community = rendered.filter(x => x.s.community);
-
   document.getElementById('status').textContent =
     DEMOS.length && !rendered.length ? 'No demos match this filter.' : '';
 
-  document.getElementById('curated-grid').innerHTML = curated.map(x => seriesCard(x.s, x.versions)).join('')
-    || (filter ? '' : '<div class="empty">No curated demos yet.</div>');
-  document.getElementById('community-grid').innerHTML = community.map(x => seriesCard(x.s, x.versions)).join('')
-    || (filter ? '' : '<div class="empty">No community submissions yet — see CONTRIBUTING.md.</div>');
-  document.getElementById('curated-count').textContent = `${curated.length}`;
-  document.getElementById('community-count').textContent = `${community.length}`;
-  document.getElementById('curated-section').hidden = curated.length === 0;
-  document.getElementById('community-section').hidden = community.length === 0;
+  document.getElementById('demos-grid').innerHTML = rendered.map(x => seriesCard(x.s, x.versions)).join('')
+    || (filter ? '' : '<div class="empty">No demos yet.</div>');
+  document.getElementById('demos-count').textContent = `${rendered.length}`;
+  document.getElementById('demos-section').hidden = rendered.length === 0;
   document.getElementById('filters').classList.toggle('active', !!filter);
 }
 
@@ -442,11 +412,10 @@ function syncUrl(entry) {
   try { history.replaceState(null, '', withDemoParam(entry)); } catch { /* history API unavailable (e.g. file://) — sharing still works via the button */ }
 }
 
-function openModal(entry, title, community) {
+function openModal(entry, title) {
   currentEntry = entry;
   syncUrl(entry);
   document.getElementById('modal-title').textContent = title;
-  document.getElementById('modal-warn').hidden = !community;
   document.getElementById('modal-tab').href = entry;
   frame.src = entry;
   modal.classList.add('open');
@@ -488,7 +457,7 @@ function openDeepLinked() {
     row.querySelector('.version-head')?.setAttribute('aria-expanded', 'true');
     row.scrollIntoView({ block: 'center' });
   }
-  openModal(d.entry, d.title || d.id, d.source === 'community');
+  openModal(d.entry, d.title || d.id);
 }
 
 /* ---------- transcript viewer ---------- */
@@ -512,12 +481,11 @@ function loadMarkdownLibs() {
 }
 
 let transcriptSeq = 0;
-async function openTranscript(entry, path, title, community) {
+async function openTranscript(entry, path, title) {
   const seq = ++transcriptSeq;
   currentEntry = entry;
   syncUrl(entry);
   document.getElementById('modal-title').textContent = title;
-  document.getElementById('modal-warn').hidden = !community;
   document.getElementById('modal-tab').href = path;
   transcriptView.innerHTML = '<p class="t-status">Loading transcript…</p>';
   modal.classList.add('open', 'transcript');
@@ -581,13 +549,13 @@ document.addEventListener('click', e => {
   const previewBtn = e.target.closest('[data-preview]');
   if (previewBtn) {
     const row = previewBtn.closest('.version');
-    openModal(row.dataset.entry, row.dataset.title, row.dataset.community === '1');
+    openModal(row.dataset.entry, row.dataset.title);
     return;
   }
   const transcriptBtn = e.target.closest('button[data-transcript]');
   if (transcriptBtn) {
     const row = transcriptBtn.closest('.version');
-    openTranscript(row.dataset.entry, row.dataset.transcript, row.dataset.title + ' — transcript', row.dataset.community === '1');
+    openTranscript(row.dataset.entry, row.dataset.transcript, row.dataset.title + ' — transcript');
     return;
   }
   const head = e.target.closest('.version-head');
