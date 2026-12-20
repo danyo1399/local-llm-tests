@@ -115,6 +115,7 @@
         }
       },
       "harness": "antigravity",
+      "build": "npm ci && npx vite build --base=./",
       "libs": ["three@0.160.0"],
       "prompt": [
         "Create a realistic interactive 3D horse with Three.js. make no mistakes"
