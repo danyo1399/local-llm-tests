@@ -237,6 +237,7 @@
   <div class="modal-bar">
     <span class="modal-title" id="modal-title"></span>
     <span class="modal-warn" id="modal-warn" hidden>⚠ unverified community demo</span>
+    <button class="modal-btn" id="modal-copy-link" type="button">Copy link 🔗</button>
     <a class="modal-btn" id="modal-tab" href="#" target="_blank" rel="noopener">Open in new tab ↗</a>
     <button class="modal-btn primary" id="modal-close" type="button">Close ✕</button>
   </div>
@@ -426,7 +427,25 @@ const modal = document.getElementById('modal');
 const frame = document.getElementById('modal-frame');
 const transcriptView = document.getElementById('transcript-view');
 
+/* Sharing: ?demo=<entry> reopens the modal for that demo on load. While a
+   demo is open, the address bar mirrors the same param so the URL can also
+   be copied manually; the "Copy link" button builds the same link. */
+let currentEntry = null;
+
+function withDemoParam(entry) {
+  const url = new URL(location.href);
+  if (entry) url.searchParams.set('demo', entry);
+  else url.searchParams.delete('demo');
+  return url.toString();
+}
+
+function syncUrl(entry) {
+  try { history.replaceState(null, '', withDemoParam(entry)); } catch { /* history API unavailable (e.g. file://) — sharing still works via the button */ }
+}
+
 function openModal(entry, title, community) {
+  currentEntry = entry;
+  syncUrl(entry);
   document.getElementById('modal-title').textContent = title;
   document.getElementById('modal-warn').hidden = !community;
   document.getElementById('modal-tab').href = entry;
@@ -436,6 +455,8 @@ function openModal(entry, title, community) {
   document.body.style.overflow = 'hidden';
 }
 function closeModal() {
+  currentEntry = null;
+  syncUrl(null);
   modal.classList.remove('open', 'transcript');
   frame.src = 'about:blank';
   transcriptView.textContent = '';
@@ -444,6 +465,32 @@ function closeModal() {
 document.getElementById('modal-close').addEventListener('click', closeModal);
 modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && modal.classList.contains('open')) closeModal(); });
+
+document.getElementById('modal-copy-link').addEventListener('click', (e) => {
+  if (!currentEntry) return;
+  const btn = e.currentTarget;
+  navigator.clipboard.writeText(withDemoParam(currentEntry)).then(() => {
+    const old = btn.textContent;
+    btn.textContent = 'copied ✓';
+    setTimeout(() => { btn.textContent = old; }, 1500);
+  });
+});
+
+// ?demo=<entry> deep link: expand + scroll to the matching version row, then
+// open the modal. Unknown or stale entries are ignored.
+function openDeepLinked() {
+  const entry = new URLSearchParams(location.search).get('demo');
+  if (!entry) return;
+  const d = DEMOS.find(x => x.entry === entry);
+  if (!d) return;
+  const row = [...document.querySelectorAll('.version')].find(r => r.dataset.entry === entry);
+  if (row) {
+    row.classList.add('open');
+    row.querySelector('.version-head')?.setAttribute('aria-expanded', 'true');
+    row.scrollIntoView({ block: 'center' });
+  }
+  openModal(d.entry, d.title || d.id, d.source === 'community');
+}
 
 /* ---------- transcript viewer ---------- */
 // Renderers by file extension; unknown extensions fall back to plain text.
@@ -466,8 +513,10 @@ function loadMarkdownLibs() {
 }
 
 let transcriptSeq = 0;
-async function openTranscript(path, title, community) {
+async function openTranscript(entry, path, title, community) {
   const seq = ++transcriptSeq;
+  currentEntry = entry;
+  syncUrl(entry);
   document.getElementById('modal-title').textContent = title;
   document.getElementById('modal-warn').hidden = !community;
   document.getElementById('modal-tab').href = path;
@@ -539,7 +588,7 @@ document.addEventListener('click', e => {
   const transcriptBtn = e.target.closest('[data-transcript]');
   if (transcriptBtn) {
     const row = transcriptBtn.closest('.version');
-    openTranscript(row.dataset.transcript, row.dataset.title + ' — transcript', row.dataset.community === '1');
+    openTranscript(row.dataset.entry, row.dataset.transcript, row.dataset.title + ' — transcript', row.dataset.community === '1');
     return;
   }
   const head = e.target.closest('.version-head');
@@ -569,6 +618,7 @@ fetch('demos.json?v=__BUILD_ID__')
     document.getElementById('status').textContent = DEMOS.length ? '' : 'No demos yet.';
     renderStats();
     render();
+    openDeepLinked();
   })
   .catch(err => { document.getElementById('status').textContent = 'Failed to load demos: ' + err.message; });
 </script>
