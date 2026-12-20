@@ -121,8 +121,8 @@
     color: var(--accent); background: #14202e; border: 1px solid #24405c;
     border-radius: 6px; padding: 2px 6px;
   }
-  .v-summary { flex: 1 1 auto; display: flex; gap: 6px; align-items: center; min-width: 0; overflow: hidden; }
-  .v-summary .badge { flex: none; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .v-summary { flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+  .v-summary .badge { flex: none; }
   .v-settings { display: flex; gap: 6px; flex: none; }
   .v-date { flex: none; color: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
   .v-preview {
@@ -137,7 +137,6 @@
   .version.open .version-body { display: block; }
   @media (max-width: 760px) {
     .v-settings, .v-date { display: none; }
-    .v-summary .badge.model { max-width: 120px; }
   }
 
   .prompt-label { margin: 12px 0 6px; font-size: 10.5px; color: var(--faint); text-transform: uppercase; letter-spacing: .8px; font-weight: 600; }
