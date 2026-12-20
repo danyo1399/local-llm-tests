@@ -59,10 +59,23 @@ commit (takes ~100ms):
 git config core.hooksPath .githooks
 ```
 
+## Session transcripts (optional)
+
+To make the session that produced a demo viewable from the gallery, drop a
+`transcript.<ext>` file in the demo folder (e.g. `transcript.md`,
+`transcript.txt`, `transcript.jsonl`). Nothing goes in the manifest — the
+build detects the file and the gallery adds a 📜 Transcript button.
+
+- `transcript.md` renders as Markdown; any other extension renders as plain
+  text (more renderers may be added over time, with plain text as the fallback)
+- If several `transcript.*` files exist, `transcript.md` wins, then alphabetical
+
 ## What the build does
 
 - Validates both manifests (schema, id uniqueness across curated + community,
   folder naming convention, demo files exist and are HTML, community demos
   stay inside their own folder)
 - Detects orphan folders (demo folders not referenced by a manifest)
+- Detects optional `transcript.*` files in demo folders and wires them into
+  the built manifest for the gallery's transcript viewer
 - Builds `dist/` (the exact site served by GitHub Pages) deterministically

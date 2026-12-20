@@ -1,4 +1,6 @@
 /** Shared helpers for build.mjs and new-demo.mjs (no side effects). */
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 
 /** Source name -> source-tree directory name. */
 export const TREE_NAMES = { curated: 'demos', community: 'community' };
@@ -90,4 +92,26 @@ export function nextVariant(demos, entry) {
 export function derivedEntry(source, demo) {
   const folder = expectedFolder(demo);
   return folder ? `${TREE_NAMES[source]}/${folder}/index.html` : null;
+}
+
+/**
+ * Transcript path (relative to repo root) when the demo folder contains a
+ * `transcript.<ext>` file — e.g. transcript.md, transcript.txt, transcript.jsonl.
+ * Prefers transcript.md, then alphabetical; null when there is no transcript.
+ * The gallery renders .md with marked and everything else as plain text.
+ */
+export function derivedTranscript(root, source, demo) {
+  const folder = expectedFolder(demo);
+  if (!folder) return null;
+  let files;
+  try {
+    files = readdirSync(join(root, TREE_NAMES[source], folder));
+  } catch {
+    return null;
+  }
+  const matches = files
+    .filter((f) => /^transcript\.[A-Za-z0-9]+$/.test(f))
+    .sort((a, b) => (a === 'transcript.md' ? -1 : b === 'transcript.md' ? 1 : a.localeCompare(b)));
+  if (!matches.length) return null;
+  return `${TREE_NAMES[source]}/${folder}/${matches[0]}`;
 }

@@ -14,10 +14,10 @@
  * In build mode, folders named <id>/ are auto-renamed to the convention.
  * Exits non-zero with per-entry errors if validation fails.
  */
-import { readdirSync, readFileSync, writeFileSync, existsSync, rmSync, mkdirSync, cpSync, renameSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, existsSync, rmSync, mkdirSync, cpSync, renameSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { slugify, expectedFolder, folderPrefixes, versionKey, derivedEntry, TREE_NAMES } from './lib.mjs';
+import { slugify, expectedFolder, folderPrefixes, versionKey, derivedEntry, derivedTranscript, TREE_NAMES } from './lib.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
@@ -199,6 +199,14 @@ function build(demos) {
   for (const d of demos) {
     const entry = derivedEntry(d.source, d);
     if (entry) d.entry = entry;
+    const transcript = derivedTranscript(ROOT, d.source, d);
+    if (transcript) {
+      d.transcript = transcript;
+      const size = statSync(join(ROOT, transcript)).size;
+      if (size > 2 * 1024 * 1024) {
+        console.warn(`warning: ${transcript} is ${(size / 1024 / 1024).toFixed(1)} MB — large transcripts may slow the gallery`);
+      }
+    }
   }
   writeFileSync(join(DIST, 'demos.json'), `${JSON.stringify({ demos }, null, 2)}\n`);
   console.log(`built dist/ with ${demos.length} demo(s)`);
