@@ -96,7 +96,7 @@
           "reasoning": "max"
         }
       },
-      "harness": "opencode",
+      "harness": "pi",
       "libs": ["three@0.160.0"],
       "prompt": [
         "Create a realistic interactive 3D horse with Three.js. make no mistakes"
