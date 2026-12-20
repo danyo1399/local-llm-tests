@@ -43,6 +43,34 @@ The scaffold handles these; no `entry` field needed — it's derived from
 | `libs` | no | e.g. `three@0.160.0` |
 | `prompt` | no | array of strings — one per step; shown with per-step and "copy all" buttons |
 | `author` | yes (community) | your handle |
+| `build` | no | shell command run at build time (cwd = demo folder) for demos that ship as unbuilt source; see below |
+
+## Demos that need a build step
+
+Most demos are a single `index.html` (or a built page with local assets) and
+need nothing else. If a demo ships as **unbuilt source** (e.g. a Vite project
+whose `index.html` still references `/src/...`), validation will fail until
+either:
+
+- the folder contains a built page (a committed build output, or a nested
+  `dist/`/`build/` directory — the build promotes it automatically), or
+- the manifest entry declares a `build` command, e.g.:
+
+  ```json
+  "build": "npm ci && npx vite build --base=./"
+  ```
+
+  It runs only in `npm run build` (deploy), not in `npm run check` (PR
+  validation), so PRs don't need network access.
+
+If you use `npm ci` in the command, the demo's `package-lock.json` must pin
+**all platforms'** optional dependencies (native binaries like rolldown/esbuild
+bindings). A lockfile generated on one machine may only pin that machine's
+binding and will fail on the Linux CI runner. Regenerate with:
+
+```sh
+rm -rf node_modules package-lock.json && npm install
+```
 
 ## Steps
 
@@ -76,6 +104,11 @@ build detects the file and the gallery adds a 📜 Transcript button.
   folder naming convention, demo files exist and are HTML, community demos
   stay inside their own folder)
 - Detects orphan folders (demo folders not referenced by a manifest)
+- Resolves each demo's entry: a complete page at the folder root is used as-is;
+  an unbuilt dev entry with a nested `dist/`/`build/` page promotes that build;
+  source-only demos must declare a `build` command. Root-absolute `src`/`href`
+  refs in the entry are rewritten to relative so demos work under the Pages
+  base path, and refs to missing files fail the build
 - Detects optional `transcript.*` files in demo folders and wires them into
   the built manifest for the gallery's transcript viewer
 - Builds `dist/` (the exact site served by GitHub Pages) deterministically
