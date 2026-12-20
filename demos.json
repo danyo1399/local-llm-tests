@@ -101,6 +101,24 @@
       "prompt": [
         "Create a realistic interactive 3D horse with Three.js. make no mistakes"
       ]
+    },
+        {
+      "id": "3d-horse",
+      "title": "3D Horse",
+      "description": "Realistic interactive 3D horse rendered with three.js, generated from a single prompt.",
+      "date": "2026-12-19",
+      "engine": "antigravity",
+      "model": {
+        "name": "gemini-4-neon",
+        "settings": {
+          "reasoning": "max"
+        }
+      },
+      "harness": "antigravity",
+      "libs": ["three@0.160.0"],
+      "prompt": [
+        "Create a realistic interactive 3D horse with Three.js. make no mistakes"
+      ]
     }
   ]
 }
