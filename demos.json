@@ -102,7 +102,7 @@
         "Create a realistic interactive 3D horse with Three.js. make no mistakes"
       ]
     },
-        {
+    {
       "id": "3d-horse",
       "title": "3D Horse",
       "description": "Realistic interactive 3D horse rendered with three.js, generated from a single prompt.",
@@ -116,6 +116,23 @@
       },
       "harness": "antigravity",
       "build": "npm ci && npx vite build --base=./",
+      "libs": ["three@0.160.0"],
+      "prompt": [
+        "Create a realistic interactive 3D horse with Three.js. make no mistakes"
+      ]
+    },
+    {
+      "id": "3d-horse",
+      "title": "3D Horse",
+      "description": "Realistic interactive 3D horse rendered with three.js, generated from a single prompt.",
+      "date": "2026-12-19",
+      "engine": "omlx",
+      "model": {
+        "name": "Muse-Glimmer-1.5-30B-oQ4e",
+        "settings": {
+        }
+      },
+      "harness": "pi",
       "libs": ["three@0.160.0"],
       "prompt": [
         "Create a realistic interactive 3D horse with Three.js. make no mistakes"
