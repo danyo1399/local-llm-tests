@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#e9e6df" />
+    <meta
+      name="description"
+      content="An interactive, real-time study of a horse in motion, built with Three.js."
+    />
+    <title>Equus — An interactive horse study</title>
+    <script type="module" crossorigin src="/assets/index-Bc7mnvSO.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/three-DW0Tq-ez.js">
+    <link rel="stylesheet" crossorigin href="/assets/index-DtVayYjR.css">
+  </head>
+  <body>
+    <main id="app">
+      <div id="scene" role="img" aria-label="Interactive three-dimensional bay horse"></div>
+
+      <div class="interface">
+        <header class="topbar">
+          <div class="brand" aria-label="Equus interactive study">
+            <span class="brand-mark">E</span>
+            <span class="brand-name">EQUUS<small>INTERACTIVE STUDY</small></span>
+          </div>
+          <div class="live-indicator"><span></span> REAL-TIME 3D</div>
+        </header>
+
+        <section class="hero-copy" aria-labelledby="page-title">
+          <p class="eyebrow">FORM / MOVEMENT / LIGHT</p>
+          <h1 id="page-title">A study in<br /><em>equine motion.</em></h1>
+          <p class="intro">Anatomy, character, and a little bit of life.<br />Take a closer look.</p>
+        </section>
+
+        <aside class="control-panel" aria-label="Scene controls">
+          <div class="panel-heading">
+            <span>SCENE CONTROLS</span>
+            <span class="panel-number">01</span>
+          </div>
+
+          <div class="control-group">
+            <div class="control-label"><span>Movement</span><span id="movement-readout">Idle</span></div>
+            <div class="segmented-control" role="group" aria-label="Horse movement">
+              <button type="button" data-mode="idle" class="active" aria-pressed="true">Idle</button>
+              <button type="button" data-mode="walk" aria-pressed="false">Walk</button>
+              <button type="button" data-mode="graze" aria-pressed="false">Graze</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="control-label"><span>Perspective</span><span>Camera</span></div>
+            <div class="view-buttons" role="group" aria-label="Camera perspective">
+              <button type="button" data-view="portrait" class="active" aria-pressed="true">
+                <span class="view-icon portrait-icon" aria-hidden="true"></span>Portrait
+              </button>
+              <button type="button" data-view="profile" aria-pressed="false">
+                <span class="view-icon profile-icon" aria-hidden="true"></span>Profile
+              </button>
+              <button type="button" data-view="front" aria-pressed="false">
+                <span class="view-icon front-icon" aria-hidden="true"></span>Front
+              </button>
+            </div>
+          </div>
+
+          <div class="control-group coat-group">
+            <div class="control-label"><span>Coat</span><span id="coat-readout">Bay</span></div>
+            <div class="coat-options" role="group" aria-label="Horse coat color">
+              <button type="button" class="coat-option active" data-coat="bay" data-color="#70452f" aria-label="Bay coat" aria-pressed="true">
+                <span class="swatch bay-swatch"></span><span>Bay</span>
+              </button>
+              <button type="button" class="coat-option" data-coat="chestnut" data-color="#9a5135" aria-label="Chestnut coat" aria-pressed="false">
+                <span class="swatch chestnut-swatch"></span><span>Chestnut</span>
+              </button>
+              <button type="button" class="coat-option" data-coat="gray" data-color="#a7a39a" aria-label="Gray coat" aria-pressed="false">
+                <span class="swatch gray-swatch"></span><span>Gray</span>
+              </button>
+            </div>
+          </div>
+
+          <button type="button" id="orbit-toggle" class="orbit-toggle" aria-pressed="false">
+            <span>Auto orbit</span>
+            <span class="toggle-track" aria-hidden="true"><span></span></span>
+          </button>
+        </aside>
+
+        <footer class="bottom-bar">
+          <div class="hint"><span class="mouse-icon" aria-hidden="true"></span>Drag to orbit <span class="hint-divider">·</span> Scroll to zoom</div>
+          <div class="edition">STUDY NO. 001 <span>—</span> THREE.JS</div>
+        </footer>
+      </div>
+
+      <div id="loading" class="loading-screen" role="status">
+        <div class="loading-mark">E</div>
+        <div class="loading-line"><span></span></div>
+        <p>Preparing the study</p>
+      </div>
+    </main>
+  </body>
+</html>
