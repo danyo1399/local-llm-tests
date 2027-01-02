@@ -7,6 +7,38 @@ export function slugify(name) {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
+/** Fields stored once on a demo group in demos.json and inherited by versions. */
+export const SHARED_FIELDS = ['title', 'description', 'libs', 'prompt'];
+
+/** Fields stored per version in demos.json. */
+export const VERSION_FIELDS = ['date', 'model', 'engine', 'harness', 'variant', 'build'];
+
+/** Merge a demo group's shared fields with one version object. */
+export function expandVersion(group, version) {
+  if (!group || typeof group !== 'object' || Array.isArray(group)) return null;
+  if (!version || typeof version !== 'object' || Array.isArray(version)) return null;
+  const { versions: _versions, ...common } = group;
+  return { ...common, ...version, id: group.id };
+}
+
+/**
+ * Expand the grouped manifest into the flat demo list used for folder lookup,
+ * validation, and dist/demos.json. One entry per version.
+ */
+export function flattenDemos(groups) {
+  const demos = [];
+  if (!Array.isArray(groups)) return demos;
+  for (const group of groups) {
+    if (!group || typeof group !== 'object' || Array.isArray(group)) continue;
+    if (!Array.isArray(group.versions)) continue;
+    for (const version of group.versions) {
+      const demo = expandVersion(group, version);
+      if (demo) demos.push(demo);
+    }
+  }
+  return demos;
+}
+
 /** Folder convention: <id>__<model-slug>[__<harness-slug>][__<variant-slug>]. */
 export function expectedFolder(demo) {
   const parts = folderPrefixes(demo);

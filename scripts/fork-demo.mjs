@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Fork an existing demo into a new version: copies its manifest entry
- * (metadata preserved), applies your overrides, and creates an empty folder.
- * The demo content must be regenerated under the new settings — validation
- * fails until index.html exists.
+ * Fork an existing demo into a new version: adds a version to its demo group
+ * in demos.json (shared metadata preserved at group level), applies your
+ * overrides, and creates an empty folder. The demo content must be regenerated
+ * under the new settings — validation fails until index.html exists.
  *
  * Usage:
  *   npm run fork-demo -- --from train --harness codex
@@ -16,13 +16,13 @@
  *
  * Any field flag overrides the copied value; omitted fields are preserved:
  *   --id --model --engine --harness --variant --title --description
- *   --settings (JSON) --prompt (repeatable) --libs (comma list) --date
+ *   --settings (JSON) --prompt (repeatable) --libs (comma list) --date --build
  */
 import { parseArgs } from 'node:util';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expectedFolder, nextVariant } from './lib.mjs';
+import { expectedFolder, nextVariant, flattenDemos, SHARED_FIELDS, VERSION_FIELDS } from './lib.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -40,6 +40,7 @@ const { values: args } = parseArgs({
     prompt: { type: 'string', multiple: true },
     libs: { type: 'string' },
     date: { type: 'string' },
+    build: { type: 'string' },
   },
 });
 
@@ -58,6 +59,7 @@ if (args.settings !== undefined) {
     fail(`--settings is not valid JSON: ${args.settings}`);
   }
 }
+if (args.build !== undefined && !args.build.trim()) fail('--build must be a non-empty string');
 
 // Locate the source demo in the manifest
 const manifestPath = join(ROOT, 'demos.json');
@@ -65,7 +67,10 @@ const treeDir = join(ROOT, 'demos');
 
 let source = null;
 if (!existsSync(manifestPath)) fail(`manifest not found: ${manifestPath}`);
-const demos = JSON.parse(readFileSync(manifestPath, 'utf8')).demos ?? [];
+const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+if (!Array.isArray(manifest.demos)) fail(`${manifestPath}: missing 'demos' array`);
+const groups = manifest.demos;
+const demos = flattenDemos(groups);
 const matches = demos.filter((d) => d.id === args.from);
 if (!matches.length) fail(`no demo with id '${args.from}' found`);
 {
@@ -88,6 +93,7 @@ if (settings !== undefined) entry.model = { ...entry.model, settings };
 if (args.prompt !== undefined) entry.prompt = args.prompt.map((s) => s.trim());
 if (args.libs !== undefined) entry.libs = args.libs.split(',').map((s) => s.trim()).filter(Boolean);
 if (args.date !== undefined) entry.date = args.date;
+if (args.build !== undefined) entry.build = args.build.trim();
 
 // Resolve variant: explicit --variant wins; otherwise auto-number only when
 // the forked tuple collides with an existing demo (e.g. forking itself).
@@ -106,9 +112,32 @@ const dstDir = join(treeDir, folder);
 if (existsSync(dstDir)) fail(`folder already exists: demos/${folder}/`);
 if (!existsSync(srcFolder)) fail(`source folder missing: ${expectedFolder(source)}`);
 
+// Group the new version: shared fields live once on the group, version fields
+// live in its versions entry; only shared fields that differ from the group
+// (or are explicit overrides) are stored on the version.
+const version = {};
+for (const field of VERSION_FIELDS) {
+  if (entry[field] !== undefined) version[field] = entry[field];
+}
+const targetGroup = groups.find((g) => g && typeof g === 'object' && g.id === entry.id);
+if (!targetGroup) {
+  const group = { id: entry.id };
+  for (const field of SHARED_FIELDS) {
+    if (entry[field] !== undefined) group[field] = entry[field];
+  }
+  group.versions = [version];
+  groups.push(group);
+} else {
+  if (!Array.isArray(targetGroup.versions)) fail(`demos.json: '${entry.id}' has no 'versions' array`);
+  for (const field of SHARED_FIELDS) {
+    if (entry[field] === undefined) continue;
+    if (JSON.stringify(entry[field]) !== JSON.stringify(targetGroup[field])) version[field] = entry[field];
+  }
+  targetGroup.versions.push(version);
+}
+
 mkdirSync(dstDir, { recursive: true });
-demos.push(entry);
-writeFileSync(manifestPath, `${JSON.stringify({ demos }, null, 2)}\n`);
+writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 
 console.log(`forked '${source.id}' -> demos/${folder}/ (empty)`);
 console.log(`  metadata copied from demos/${expectedFolder(source)}/ (HTML not copied)`);

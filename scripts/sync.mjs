@@ -12,7 +12,7 @@ import { readdirSync, readFileSync, existsSync, mkdirSync, renameSync } from 'no
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { expectedFolder, folderPrefixes } from './lib.mjs';
+import { expectedFolder, folderPrefixes, flattenDemos } from './lib.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MANIFEST = join(ROOT, 'demos.json');
@@ -25,7 +25,7 @@ let changes = 0;
   }
   let demos;
   try {
-    demos = JSON.parse(readFileSync(MANIFEST, 'utf8')).demos ?? [];
+    demos = flattenDemos(JSON.parse(readFileSync(MANIFEST, 'utf8')).demos ?? []);
   } catch (e) {
     console.error(`${MANIFEST}: invalid JSON (${e.message}); run: npm run check`);
     process.exit(1);

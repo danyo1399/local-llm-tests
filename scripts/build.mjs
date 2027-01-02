@@ -6,6 +6,11 @@
  *   npm run build           # auto-fix folder names, validate, build dist/
  *   npm run check           # validate only, no changes (CI on PRs)
  *
+ * demos.json groups each demo's shared fields once (title, description, libs,
+ * prompt) with a 'versions' array holding run-specific fields (date, model,
+ * engine, harness, variant, build). Build expands groups into the flat
+ * dist/demos.json consumed by the gallery.
+ *
  * Demo folders follow the convention <id>__<model-slug> (see slugify()).
  * The manifest does NOT contain entry paths — they are derived from
  * id + model.name:
@@ -29,7 +34,7 @@ import { readdirSync, readFileSync, writeFileSync, existsSync, rmSync, mkdirSync
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { slugify, expectedFolder, folderPrefixes, versionKey, derivedEntry, derivedTranscript, classifyDemoLayout, rewriteAbsoluteRefs, findMissingRefs } from './lib.mjs';
+import { slugify, expectedFolder, folderPrefixes, versionKey, derivedEntry, derivedTranscript, classifyDemoLayout, rewriteAbsoluteRefs, findMissingRefs, expandVersion, flattenDemos } from './lib.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
@@ -132,7 +137,7 @@ function validateEntry(demo, seenIds) {
 function readManifest(path) {
   try {
     const data = JSON.parse(readFileSync(path, 'utf8'));
-    return Array.isArray(data.demos) ? data.demos.filter((d) => d && typeof d === 'object') : null;
+    return Array.isArray(data.demos) ? flattenDemos(data.demos) : null;
   } catch {
     return null;
   }
@@ -155,13 +160,34 @@ function loadManifest(path, seenIds) {
     return [];
   }
   const demos = [];
-  for (const demo of data.demos) {
-    if (!demo || typeof demo !== 'object') {
+  const seenGroups = new Set();
+  for (const group of data.demos) {
+    if (!group || typeof group !== 'object' || Array.isArray(group)) {
       err(`${path.slice(ROOT.length + 1)}: each demo must be an object`);
       continue;
     }
-    validateEntry(demo, seenIds);
-    demos.push(demo);
+    if (typeof group.id !== 'string' || !group.id.trim()) {
+      err(`[demos] ${group.id ?? '<missing id>'}: missing or empty required field 'id'`);
+      continue;
+    }
+    if (seenGroups.has(group.id)) {
+      err(`[demos] ${group.id}: duplicate demo group id — merge versions into one group`);
+      continue;
+    }
+    seenGroups.add(group.id);
+    if (!Array.isArray(group.versions) || group.versions.length === 0) {
+      err(`[demos] ${group.id}: 'versions' must be a non-empty array`);
+      continue;
+    }
+    for (const version of group.versions) {
+      if (!version || typeof version !== 'object' || Array.isArray(version)) {
+        err(`[demos] ${group.id}: each version must be an object`);
+        continue;
+      }
+      const demo = expandVersion(group, version);
+      validateEntry(demo, seenIds);
+      demos.push(demo);
+    }
   }
   return demos;
 }
